@@ -1,6 +1,6 @@
 {
   "name": "dsh-upstream-auto-continue",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "description": "上游异常自动继续 — 会话级异常中断经本机 IR 回执确认后，只对同一空闲会话自动发送「继续」",
   "icon": "./icon.svg",
@@ -41,11 +41,11 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.5 <0.4.0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -53,7 +53,8 @@
     }
   },
   "engines": {
-    "node": ">=24.9.0"
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <0.4.0"
   },
   "license": "MIT",
   "scripts": {

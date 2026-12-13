@@ -14,7 +14,7 @@ const defaults = () => ({ enabled: false, infoFile: '' })
 /** Dependency can be injected by offline tests; real mounts use the actual SDK. */
 export async function apply(ctx, config = {}) {
   const sdk = config.sdk ?? await import('@deepseek-ai/dsh-llm')
-  if (typeof sdk.isAgentLoopRequest !== 'function' || typeof sdk.createUserMessage !== 'function') throw new Error('DSH 0.2.2-rc.5 SDK required')
+  if (typeof sdk.isAgentLoopRequest !== 'function' || typeof sdk.createUserMessage !== 'function') throw new Error('DSH SDK 缺少 isAgentLoopRequest / createUserMessage，请使用受支持的 DSH 版本')
   let settings = defaults()
   if (!config.ephemeral) {
     try { const stored = JSON.parse(await readFile(join(stateDir(), 'settings.json'), 'utf8')); settings = { ...settings, enabled: stored.enabled === true, ...(typeof stored.infoFile === 'string' ? { infoFile: stored.infoFile } : {}) } } catch {}
