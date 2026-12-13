@@ -5,9 +5,9 @@
 export function localCarrier(routes = new Map()) {
   const origin = 'http://127.0.0.1:58875'
   const host = new URL(origin).host
-  const browserPeer = { id:'fixture-owner', principal:{kind:'owner'} }
+  const browserPeer = { id:'fixture-browser', principal:{kind:'owner'} };const desktopPeer={id:'fixture-desktop-owner',principal:{kind:'owner'}}
   const connection = { browserPeer, admit(req) {
-    if (req.headers.cookie === 'synthetic=owner') return { peer:browserPeer }
+    if (req.headers.cookie === 'synthetic=owner') return { peer:desktopPeer }
     if (req.headers.cookie === 'synthetic=other') return { peer:{id:'other', principal:{kind:'guest'}} }
     return { rejection:401 }
   } }

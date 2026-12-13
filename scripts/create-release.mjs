@@ -71,19 +71,7 @@ if(mode==='inspect') {
   const list=await call(path+'/releases?per_page=40'); let rel=list.find(r=>r.tag_name===tag);
   if(mode==='release') {
     if(rel)throw Error('release already exists; inspect and resume without recreating');
-    const notes=dsh ? [
-      '适配 DSH 0.3.0-rc.1：官方 SDK 回归通过，engines.dsh 与 peer 支持 >=0.2.2-rc.5 <0.4.0，不使用版本豁免。',
-      '忽略历史 irWorkspace 配置，保留可选的手动桥接信息文件；保存设置会只写当前有效字段。',
-      '保留双向 challenge 确认、共享最近测试记录、原生设置入口和严格来源身份校验；连通灯仅证明桥接可达，不代表真实付费模型恢复已经成功。',
-      '支持范围不变：仅在精确终端回执、原会话和单次置后 ACK 一致时发送一次「继续」；默认关闭，不修改原组或停用账户。',
-      '发布包通过构建、80 项回归、独立离线安装、payload 校验、真实 Cordis/DSH SDK 及 Desktop 等价载体门禁。真实付费模型恢复未测。'
-    ] : [
-      '模型列表新增「调用限制」列，每个模型可直接切换「全部 / 仅聊天」，用来标记只适合纯对话的模型。',
-      '请求带工具时，仅聊天模型会被排到候选队尾，而不是删除或改写请求里的模型名；不新建路由组，也不写 providers.json，避免与 magpie 的异步重载抢文件。',
-      '设置页新增四项路由生效范围（调用限制 / 上下文压缩 / 上游异常处理 / 图片预处理），默认值与旧行为一致；最近 10 次生效记录由宿主从 magpie 的请求归档反推。',
-      '错误码收敛：408 超时、429 限流、5xx 和连接中断不再由插件当异常处理，交给 magpie 自己换下一个候选；插件只补它识别不了的 200 包内错误与回复中途断流。400/403/404/422 一次即暂停使用 15 分钟。',
-      '发布前验证：54 个离线测试文件全部通过，发布门禁 SUMMARY 54 failed=0 skipped=0；本机安装已备份后升级到 0.9.5。'
-    ];
+    const notes=dsh ? ["修复Desktop设置接口相对路径、按钮无反馈与状态轮询；显式测试不合并进心跳。","声明connection.authentication依赖，接受已认证Desktop owner；保留本机、authority、origin与写操作头安全边界。","真实DSH Desktop设置页按钮产生共享双向challenge通过记录。81项回归与release离线安装验证通过。","默认关闭，不修改模型配置；双向连通不等于真实付费模型恢复，后者未测。"] : ["- 真实模型手动选择立即更新勾选、能力、价格与上下文；人工能力覆盖保留。","- 指纹只走独立内置聊天网页，每 2 秒读取进度；任何失败不自动重试，保留原始 HTTP/SSE 错误。","- 不再自动创建工具路由组；路由组模型和设置采用显式保存草稿，筛选可在保存前撤销，匹配成员通过选择器取消。","- 添加模型搜索与“完成”固定在顶部；原生设置按两列排列，推理档位使用多选胶囊。","- 模型库刷新立即显示状态，独立 Node 下载任务不因宿主重启中断。","- 验证：IR 61 个测试文件通过；真实安装刷新下载 547 ��，providers.json 不变；DSH 0.3.1 真实设置页双向测试通过。完整真实收费指纹和模型恢复未测。",""];
     rel=await call(path+'/releases',{method:'POST',json:{tag_name:tag,target_commitish:head,name:(dsh?'上游异常自动继续 ':'IR ')+version,body:notes.join('\n\n'),draft:dsh,prerelease:false}});
   } else if(!rel)throw Error('release not found');
   if(mode==='assets') {if(!dsh||!rel.draft)throw Error('uploads require matching draft');await inspectAssets(rel,true);}

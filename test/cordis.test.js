@@ -27,6 +27,7 @@ test('a real Cordis host accepts the plugin apply() result', async (t) => {
   const { webServer, connection } = localCarrier(routes)
   root.provide('webServer', webServer)
   root.provide('connection', connection)
+  root.provide('connection.authentication', {})
 
   const fiber = root.plugin(plugin, { sdk, discover: async () => { throw new Error('offline-test') }, settings: { enabled: false } })
   await fiber

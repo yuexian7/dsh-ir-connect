@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef } = React
-    const API = './_dsh/upstream-auto-continue'
+    const API = '/_dsh/upstream-auto-continue'
     const codes = { disabled:'插件已暂停', 'ir-both-guards-off':'IR 两个保护均关闭', 'no-match':'未命中 IR 匹配项', 'human-stop':'人为停止，不续', 'tool-turn':'工具回合，不续', 'permission-blocked':'权限/认证问题，不续', 'ir-confirmed':'IR 已确认置后并继续', 'defer-not-proven':'未取得准确模型置后确认', 'handshake-failed':'握手失败，不续', 'loop-limit':'已达到连续次数上限', 'normal-completion':'正常完成，不续', 'changed':'会话或操作已更换，不续' }
     // 断连原因只翻译已知代码，绝不回显 IR 原文（可能夹带上游正文）。
     const failures = {
@@ -75,7 +75,7 @@ window.__ModuleLoader__.load({
             if (!dirty.current) { setInfoFile(v.infoFile ?? '') }
           } catch (e) { if (seq === generation.current && !abort.signal.aborted) setError(e.message) }
         }
-        load(); const timer = setInterval(load, 5000)
+        load(); const timer = setInterval(load, 2000)
         return () => { ++generation.current; abort.abort(); clearInterval(timer) }
       }, [])
       function testNote(v) {
@@ -94,7 +94,7 @@ window.__ModuleLoader__.load({
           const why = reasonOf(v); setError(why)
           setNote(body.action === 'test' ? { text:testNote(v), testAt:v.lastTestAt } : { text:why ? '已保存；请检查桥接状态。' : '已保存' })
         } catch (e) { if (seq === generation.current) setError(e.message) }
-        finally { acting.current = false; if (seq === generation.current) setBusy(false) }
+        finally { acting.current = false; setBusy(false) }
       }
       const lampRow = (text, state) => {
         const pair = lamp[state] || lamp.amber
@@ -119,6 +119,8 @@ window.__ModuleLoader__.load({
           lampRow('IR → DSH', value?.lamps?.irToDsh),
           h('div', { style:{marginTop:12} }, h('button', { disabled:busy,style:buttonStyle,onClick:()=>act({action:'test'}) }, busy ? '测试中…' : '测试双向连通（不发会话消息）')),
           h('p', { role:'status',style:{ marginBottom:0 } }, sharedResult(value)),
+          error ? h('p', {role:'alert',style:{color:'#e27b7b'}}, error) : null,
+          note ? h('p', {role:'status'},note.text) : null,
           h('p', { style:{ opacity:.75,marginBottom:0 } }, '本插件 ' + (value?.version || '未知') + ' · IR 桥 ' + (value?.irVersion || '未知') + ' · 本机按钮上次测试 ' + timeText(value?.lastTestAt) + (value?.lastTest && value.lastTest.ok === false ? '（失败）' : ''))),
         h('section', { style:sectionStyle },
           h('label', null, h('input', { type:'checkbox',checked:value?.enabled === true,disabled:busy || !value,onChange:e=>act({action:'settings',enabled:e.target.checked,infoFile}) }), ' 启用上游异常自动继续（会转发本机 Magpie）'),

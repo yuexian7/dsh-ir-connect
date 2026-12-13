@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { ContinueEngine } from './lib/engine.js'
 
 export const name = 'upstream-auto-continue'
-export const inject = ['agents', 'llm', 'webServer', 'connection']
+export const inject = ['agents', 'llm', 'webServer', 'connection', 'connection.authentication']
 const API = '/_dsh/upstream-auto-continue'
 const stateDir = () => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'upstream-auto-continue')
 // IR publishes discovery beside Magpie configuration; no source workspace is needed.
@@ -29,7 +29,8 @@ export async function apply(ctx, config = {}) {
   }
   // Desktop rejects non-app Origins itself, then strips Origin and forwards its own
   // signed Host session. Never trust an absent Origin alone: use DSH admission for
-  // both carriers, with the same local socket, authority and browser-owner boundary.
+  // both carriers, with the same local socket, authority and authenticated-owner boundary.
+  // Desktop owns a distinct authenticated Peer, not Connection.browserPeer.
   const rejection = (req, mutate) => {
     try {
       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress)) return 403
@@ -37,10 +38,10 @@ export async function apply(ctx, config = {}) {
       if (req.headers.host !== expected.host || (req.headers.origin !== undefined && req.headers.origin !== expected.origin)) return 403
       if (Object.keys(req.headers).some(key => /^(?:forwarded$|via$|x-forwarded-|x-real-ip$)/i.test(key))) return 403
       const site = req.headers['sec-fetch-site']
-      if (['cross-site','none'].includes(site) || (mutate && site !== undefined && req.headers.origin === undefined)) return 403
+      if (site === 'cross-site') return 403
       const admission = ctx.connection.admit(req)
       if (!admission.peer) return admission.rejection === 401 ? 401 : 403
-      if (admission.peer.principal.kind !== 'owner' || typeof admission.peer.id !== 'string' || admission.peer.id !== ctx.connection.browserPeer.id) return 403
+      if (admission.peer.principal.kind !== 'owner' || typeof admission.peer.id !== 'string') return 403
       if (mutate && (req.headers['x-dsh-uac-action'] !== '1' || String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/json')) return 403
       return 0
     } catch { return 403 }

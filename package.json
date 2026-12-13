@@ -1,6 +1,6 @@
 {
   "name": "dsh-upstream-auto-continue",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "上游异常自动继续 — 会话级异常中断经本机 IR 回执确认后，只对同一空闲会话自动发送「继续」",
   "icon": "./icon.svg",

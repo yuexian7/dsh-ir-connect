@@ -60,6 +60,7 @@ contextRoot.provide('llm', {})
 const carrier = localCarrier(routes)
 contextRoot.provide('webServer', carrier.webServer)
 contextRoot.provide('connection', carrier.connection)
+contextRoot.provide('connection.authentication', {})
 const sdk = await import('@deepseek-ai/dsh-llm')
 const previousHome = process.env.DSH_HOME
 process.env.DSH_HOME = await mkdtemp(join(tmpdir(), 'uac-verify-home-'))

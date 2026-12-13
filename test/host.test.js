@@ -61,3 +61,7 @@ test('concurrent settings and test actions cannot replace the in-flight action r
   assert.equal(concurrent.status,409); assert.equal(h.engine.settings.enabled,false)
   release(); const result = await inFlight; assert.equal(result.status,200); assert.equal((await result.json()).lastTest.ok,false)
 })
+
+test("declares authentication dependency required by real Cordis admission", async()=>{
+ const {inject}=await import("../index.js");assert.ok(inject.includes("connection.authentication"));
+});
