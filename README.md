@@ -1,6 +1,6 @@
-# 上游异常自动继续 · 0.3.1
+# IR连接（DIC） · 0.4.0
 
-原生 DSH 插件，包名 `dsh-upstream-auto-continue`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」。
+原生 DSH 插件，包名 `dsh-ir-connect`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」。
 
 - 默认关闭；不修改 DSH 模型配置，不安装 IR 或其他插件。
 - 人为停止、权限/认证、工具回合、普通正常消息不续。
@@ -8,11 +8,20 @@
 - 请求/回执/ACK 必须精确关联；连通灯绿不等于模型已置后。
 - 不发送会话上下文，恢复消息正文固定为「继续」。
 
-## 0.3.1 的改动
+## 0.4.0 的改动（改名 + 指纹测试连通）
+
+- 包名、仓库与项目目录由 `dsh-upstream-auto-continue` 改为 `dsh-ir-connect`，界面标题「IR连接」（简称 **DIC**）。
+- **新增指纹测试连通**：IR 确认本机连通后，把请求模型、思考档位与测试内容交给 DIC；DIC 在**默认工作区**开 **3 个聊天模式会话**收发测试内容，把回答或错误原因原样交回 IR；多轮在同一会话继续；全部结束后由 IR 通知 DIC，DIC 直接归档三个会话。
+- 测试内容与测试结果严格分开字段（`slots[].prompt` vs `results[].text` / `results[].error`）；DIC 看不到期望数字个数，也不参与比对。
+- 指纹会话由 `lib/fp.js` 持有，`engine.state()` 对它们返回 `undefined`，不会触发「上游异常自动继续」。
+- 设置面板保留「上游异常自动继续」全部设置，新增「指纹测试（由 IR 发起）」状态区块。
+- 原有上游异常自动继续（方案 B）能力、守卫条件与安全性边界全部保留。
+
+## 0.3.1 的改动（历史）
 
 - 移除无必要的「IR 工作区」字段与写死的开发路径；默认从本机 Magpie 发布的发现文件读取连接。旧设置中的 irWorkspace 不再参与发现，手动 infoFile 覆盖仍保留。
 
-- 配置入口在 DSH「设置 → 上游异常自动继续」，插件详情页保留同一面板。轮询不会覆盖未保存路径，迟到的请求不会把按钮结果改回旧状态。
+- 配置入口在 DSH「设置 → IR连接」，插件详情页保留同一面板。轮询不会覆盖未保存路径，迟到的请求不会把按钮结果改回旧状态。
 - 修复 Desktop 的「本机插件接口不可用」。本机 Host 使用实际 SDK 的 `getOrigin()` 和 `connection.admit()` 校验受认证的本地浏览器所有者；桌面外壳负责转发，插件不持有、读取或复制登录凭证。
 - 心跳与状态显示共用包清单版本；只改工作区不会更新已安装的插件。排查时 desktop profile 仍有旧的 0.1.1 副本，因此 IR 实际收到的是 0.1.1。
 - 点「测试」只以本次新 challenge 获得 IR 精确回显确认为通过；旧绿灯不能掩盖本次失败。支持共享测试记录的 IR 会同步发起方、时间及正在验证/通过/已过期；旧 IR 仍可做本机精确回显测试。
@@ -25,38 +34,38 @@
 DSH 支持两种安装地址：
 
 - **GitHub 仓库地址**（DSH 会先执行 `git ls-remote` 检查连接）：
-  `github:yuexian7/dsh-upstream-auto-continue`
-  或 `https://github.com/yuexian7/dsh-upstream-auto-continue`
+  `github:yuexian7/dsh-ir-connect`
+  或 `https://github.com/yuexian7/dsh-ir-connect`
 - **Release 资产 URL**（不执行 Git 检查，直接由 pnpm 下载）：
-  `https://github.com/yuexian7/dsh-upstream-auto-continue/releases/download/v0.3.1/dsh-upstream-auto-continue-0.3.1.tgz`
+  `https://github.com/yuexian7/dsh-ir-connect/releases/download/v0.4.0/dsh-ir-connect-0.4.0.tgz`
 
 > 如果安装日志出现 `git -c credential.helper= ls-remote -- https://github.com/... HEAD` 超时，说明当前网络无法通过 Git 访问 GitHub。请确保 Git 能访问 `github.com`（必要时为 Git 配置代理），或改用下方的资产 URL / Pages 镜像；这不是安装包本身的问题。
 
-1. 也可以从发布方 GitHub Release 的 **Assets** 下载 `dsh-upstream-auto-continue-0.3.1.tgz`，不是自动生成的 Source code 压缩包。
+1. 也可以从发布方 GitHub Release 的 **Assets** 下载 `dsh-ir-connect-0.4.0.tgz`，不是自动生成的 Source code 压缩包。
 2. 可下载同名 `.tgz.sha256` 核对 SHA-256。Windows PowerShell 示例：
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 "C:\Downloads\dsh-upstream-auto-continue-0.3.1.tgz"
+   Get-FileHash -Algorithm SHA256 "C:\Downloads\dsh-ir-connect-0.4.0.tgz"
    ```
 
 3. 在 DSH「插件」安装入口填入下载文件的**绝对路径**；也可填发布资产的完整 HTTPS 下载 URL（以 `.tgz` 结尾）。该安装是用户手动操作，插件不会自行安装。
-4. bundle 加载后，打开 DSH「设置 → 上游异常自动继续」（也可从「插件」详情页配置区进入）；确认发现配置，先测试双向连通，再明确勾选启用。更新后刷新现有页面；若 Host 仍报告旧版本，重载插件或重启 DSH 后再确认状态版本为 0.3.1。
+4. bundle 加载后，打开 DSH「设置 → IR连接」（也可从「插件」详情页配置区进入）；确认发现配置，先测试双向连通，再明确勾选启用。更新后刷新现有页面；若 Host 仍报告旧版本，重载插件或重启 DSH 后再确认状态版本为 0.4.0。
 
 ### github.com 无法直连时
 
 GitHub Release 仍在原仓库；但 DSH Host 的 Git/HTTPS 可能连不上 `github.com`，此时安装日志会出现：
 
 ```text
-git -c credential.helper= ls-remote -- https://github.com/yuexian7/dsh-upstream-auto-continue HEAD
+git -c credential.helper= ls-remote -- https://github.com/yuexian7/dsh-ir-connect HEAD
 ```
 
 这是 DSH 对 **仓库地址** 的 Git 探测。改用同一 Release 资产的 GitHub Pages 镜像，不经过 Git 检查：
 
 ```text
-https://yuexian7.github.io/dsh-upstream-auto-continue/dsh-upstream-auto-continue-0.3.1.tgz
+https://yuexian7.github.io/dsh-ir-connect/dsh-ir-connect-0.4.0.tgz
 ```
 
-该文件与 Release 资产逐字节一致，SHA-256 为 `d640543e14a9241847bc020ba4b31d061a9ef931da300b98a7dcfe43542643f2`。镜像页：<https://yuexian7.github.io/dsh-upstream-auto-continue/>。
+该文件与 Release 资产逐字节一致，SHA-256 为 `d640543e14a9241847bc020ba4b31d061a9ef931da300b98a7dcfe43542643f2`。镜像页：<https://yuexian7.github.io/dsh-ir-connect/>。
 
 本地/HTTPS tarball 的安装规格已对照 DSH 官方发现与安装规范核实；本次授权后的官方 CLI 升级尝试因离线供应链元数据缺失失败，正在运行的 DSH 仍为 0.2.1，没有绕过政策或手工覆盖。
 
@@ -102,7 +111,7 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 node scripts/build.mjs
 node --test "test/**/*.test.js"
 node scripts/verify-package.mjs
-node scripts/verify-package.mjs --release --release-dir=dist/0.3.1-desktop
+node scripts/verify-package.mjs --release --release-dir=dist/0.4.0
 ```
 
 最后一条在离线 tarball 安装、导入、Host 路由及真实 SDK 能力检查通过后，将已验证资产与 SHA-256 留在 `dist/`，拒绝覆盖旧版本资产。Host 路由检查使用真实 Cordis 宿主挂载，会校验 `apply()` 的返回值是否为合法 effect，而不是只调用函数的假 ctx。测试不使用真实会话，安装检查仅在独立临时目录；发布/提交/推送由 lead 统一负责。

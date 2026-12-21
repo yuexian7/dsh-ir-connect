@@ -24,7 +24,7 @@ export function irPeer(h) {
       if (link?.id === body.echo) { link.phase = 'verified'; link.verifiedAt = now }
     }
     let challenge
-    if (path === '/v1/test') { challenge = replayNext ? lastExplicit : issue('dsh-upstream-auto-continue'); lastExplicit = challenge }
+    if (path === '/v1/test') { challenge = replayNext ? lastExplicit : issue('dsh-ir-connect'); lastExplicit = challenge }
     else challenge = pending.keys().next().value || issue(null)
     return result({protocol:1,at:now,challenge})
   }

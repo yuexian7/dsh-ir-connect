@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { createHash } from 'node:crypto';
 const owner = 'yuexian7';
 const pack = JSON.parse(await readFile('package.json', 'utf8'));
-const dsh = pack.name === 'dsh-upstream-auto-continue';
+const dsh = pack.name === 'dsh-ir-connect';
 const repo = dsh ? pack.name : pack.name === 'magpie-intelligent-routing' ? 'magpie-ir' : '';
 const version = pack.version, tag = 'v' + version, mode = process.argv[2];
 const preview = repo === 'magpie-ir' && /^\d+\.\d+\.\d+-preview\.[1-9]\d*$/.test(version);
@@ -47,7 +47,7 @@ if(mode==='inspect') {
   const remoteCommit=ref.object.type==='tag' ? (await call('/repos/'+owner+'/'+repo+'/git/tags/'+ref.object.sha)).object?.sha : ref.object.sha;
   if(head!==tagged || remoteCommit!==head) throw Error('checks require a pushed tag pointing at local HEAD');
   const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-  const bundle='dsh-upstream-auto-continue-'+version+'.tgz';
+  const bundle='dsh-ir-connect-'+version+'.tgz';
   const assets=dsh ? [bundle,bundle+'.sha256'] : [];
   const inspectAssets=async(rel,upload=false)=>{
     if (!dsh) return;
@@ -71,8 +71,8 @@ if(mode==='inspect') {
   const list=await call(path+'/releases?per_page=40'); let rel=list.find(r=>r.tag_name===tag);
   if(mode==='release') {
     if(rel)throw Error('release already exists; inspect and resume without recreating');
-    const notes=dsh ? ["修复Desktop设置接口相对路径、按钮无反馈与状态轮询；显式测试不合并进心跳。","声明connection.authentication依赖，接受已认证Desktop owner；保留本机、authority、origin与写操作头安全边界。","真实DSH Desktop设置页按钮产生共享双向challenge通过记录。81项回归与release离线安装验证通过。","默认关闭，不修改模型配置；双向连通不等于真实付费模型恢复，后者未测。"] : ["- 真实模型手动选择立即更新勾选、能力、价格与上下文；人工能力覆盖保留。","- 指纹只走独立内置聊天网页，每 2 秒读取进度；任何失败不自动重试，保留原始 HTTP/SSE 错误。","- 不再自动创建工具路由组；路由组模型和设置采用显式保存草稿，筛选可在保存前撤销，匹配成员通过选择器取消。","- 添加模型搜索与“完成”固定在顶部；原生设置按两列排列，推理档位使用多选胶囊。","- 模型库刷新立即显示状态，独立 Node 下载任务不因宿主重启中断。","- 验证：IR 61 个测试文件通过；真实安装刷新下载 547 ��，providers.json 不变；DSH 0.3.1 真实设置页双向测试通过。完整真实收费指纹和模型恢复未测。",""];
-    rel=await call(path+'/releases',{method:'POST',json:{tag_name:tag,target_commitish:head,name:(dsh?'上游异常自动继续 ':'IR ')+version,body:notes.join('\n\n'),draft:dsh,prerelease:false}});
+    const notes=dsh ? ["由 dsh-upstream-auto-continue 改名并改造成 dsh-ir-connect（IR连接 / DIC），仓库、包名、标题一并更新。","保留原有「上游异常自动继续」（方案 B：named group / affinity / 静态 API provider / 显式 models / 一次性内存顺序）的全部行为、守卫与安全边界。","新增「指纹测试连通」：IR 确认连通后下发请求模型、思考档位与测试内容；DIC 在默认工作区开 3 个聊天模式会话执行，回答或错误原因分开回报；多轮在同一会话继续；全部结束后由 IR 通知，DIC 直接归档三个会话。","DIC 上报 DSH 模型目录与思考档位（/v1/fp/catalog），页面可直接选择；测试内容 slots[].prompt 与测试结果 results[].text/error 严格分字段。","87 项测试通过（含真实 IR bridge 服务的端到端对齐）；release 离线安装、真实 SDK/Cordis 挂载与未认证拒绝验证通过。默认关闭，不自动安装或改模型配置。"] : [];
+    rel=await call(path+'/releases',{method:'POST',json:{tag_name:tag,target_commitish:head,name:(dsh?'IR连接 ':'IR ')+version,body:notes.join('\n\n'),draft:dsh,prerelease:false}});
   } else if(!rel)throw Error('release not found');
   if(mode==='assets') {if(!dsh||!rel.draft)throw Error('uploads require matching draft');await inspectAssets(rel,true);}
   if(mode==='publish') {if(!dsh||!rel.draft)throw Error('only publish matching draft');await inspectAssets(rel);rel=await call(path+'/releases/'+rel.id,{method:'PATCH',json:{draft:false}});}

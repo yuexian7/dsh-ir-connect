@@ -68,7 +68,7 @@ DSH 校验（全部满足才继续）：
 
 ## 5. 继续与恢复
 
-确认后，向**同一会话**投递一条 `user` 消息，正文固定为「继续」，source 为 `upstream-auto-continue`（不携带任何上下文）。
+确认后，向**同一会话**投递一条 `user` 消息，正文固定为「继续」，source 为 `ir-connect`（不携带任何上下文）。
 该消息引发的**唯一一次**推理调用额外带 `x-ir-bridge-resume-id: <原异常 requestId>`；下一次调用不再携带。
 IR 只有验证该 resume-id 对应的原 ACK（until 有效）、会话、原 group 和当前配置快照后，才可将该次恢复请求改道到方案 B 的唯一明确目标。
 
@@ -84,7 +84,7 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 
 ## 6. 健康、心跳与连通灯
 
-- `POST /v1/heartbeat` / `POST /v1/test`：`{ peer: "dsh-upstream-auto-continue", version: "0.2.1", echo?: <上次 challenge> }`，≤5 秒一次（15 秒内有效）；返回 `{ ok, protocol: 1, at, config, challenge? }`。
+- `POST /v1/heartbeat` / `POST /v1/test`：`{ peer: "dsh-ir-connect", version: "0.2.1", echo?: <上次 challenge> }`，≤5 秒一次（15 秒内有效）；返回 `{ ok, protocol: 1, at, config, challenge? }`。
 - `GET /v1/health`：`{ ok, name: "magpie-ir-bridge", protocol: 1, version, connected, peer, lastSeen }`。
 - `GET /v1/config`：`{ ok, config: { protocol: 1, upstreamMessage: { enabled, statuses, keywords }, upstreamContent: { enabled, limit, keywords }, terminalKeywords: [] } }`。
 - 灯：DSH→IR 看最近 15 秒握手；IR→DSH 看最多 120 秒前的真实 `proofAt`（旧 health 可用 `verifiedAt` 或新鲜的显式 `roundtrip: true`）。`connected` 本身不是回显凭据；**灯绿不代表本次模型已置后**，只有第 4、5 节的回执与 ACK 才构成授权。
@@ -93,10 +93,10 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 
 ## 7. 跨项目客户端接口
 
-包 exports 提供 `dsh-upstream-auto-continue/bridge`、`/engine`、`/protocol`。未安装时可按绝对路径 file URL 导入对应 lib 文件。
+包 exports 提供 `dsh-ir-connect/bridge`、`/engine`、`/protocol`。未安装时可按绝对路径 file URL 导入对应 lib 文件。
 
 ```js
-import { BridgeClient, discoverBridge, validateReceipt, validateAck } from 'dsh-upstream-auto-continue/bridge'
+import { BridgeClient, discoverBridge, validateReceipt, validateAck } from 'dsh-ir-connect/bridge'
 const connection = await discoverBridge(workspace, { infoFile, homeDir })
 const client = new BridgeClient(connection, { timeoutMs: 4000, signal })
 await client.heartbeat()
@@ -117,3 +117,68 @@ BridgeClient 可注入 fetch；应答上限 64KiB，超时/非成功 HTTP/坏 JS
 ## 8. 安全默认
 
 默认关闭；不修改 DSH/IR 任何配置，只提供复制地址与手动步骤；不发送提示词、密钥、响应正文；日志只含 id/模型/状态/耗时。
+
+---
+
+## 10. 指纹测试（v0.4.0 新增能力，IR连接 ↔ IR）
+
+IR 生成题目并选择请求模型与思考档位，DIC 在**默认工作区**开 **3 个聊天模式会话**执行，
+IR 用本地 lmfpd 参考库比对并产出结果。全部完成后 IR 通知 DIC，DIC 直接归档这三个会话。
+
+### 职责边界
+
+- **IR**：生成题目（challenge）、保存期望数字个数、比对参考库、写历史记录、决定轮次与取消。
+- **DIC**：只负责「按请求的模型与思考档位把题目送进 3 个聊天会话、把回答原样交回、最后归档会话」。
+- **测试内容与测试结果严格分字段**：题目只出现在 `slots[].prompt`，回答只出现在 `results[].text`；
+  失败时 `results[].text` 为空，原因放在 `results[].error`。DIC 永远看不到期望数字个数。
+- 指纹会话由 `FingerprintHost` 持有，`engine.state()` 对它们返回 `undefined`，不参与上游异常自动继续。
+
+### 流程
+
+```
+IR 页面选模型/思考档位/轮数
+  → POST /v1/fp/start   {token, model:{provider,model,label,reasoningEffort}, rounds}
+  → DIC POST /v1/fp/poll  领到 step(open)
+  → DIC 建 3 个会话 → POST /v1/fp/result {kind:'open', sessions:[3]}
+  → DIC POST /v1/fp/poll  领到 step(ask, round)
+  → DIC 把 slots[].prompt 发进 3 个会话 → POST /v1/fp/result {kind:'ask', results:[3]}
+  → IR 用参考库比对这一轮
+  → 还有下一轮就再来一个 step(ask)；否则 IR 下发 step(archive)
+  → DIC 归档这 3 个会话 → POST /v1/fp/result {kind:'archive', archived:[3]}
+```
+
+### 端点
+
+| 路径 | 方法 | 方向 | 说明 |
+| --- | --- | --- | --- |
+| `/v1/fp/start` | POST | IR → 服务 | 开始一次测试；同一时间只允许一次 |
+| `/v1/fp/status?token=` | GET | IR → 服务 | 读进度、题目、回答与比对结果 |
+| `/v1/fp/cancel` | POST | IR → 服务 | 请求取消 |
+| `/v1/fp/poll` | POST | DIC → 服务 | 领下一步（open / ask / archive） |
+| `/v1/fp/result` | POST | DIC → 服务 | 回报一步的结果 |
+| `/v1/fp/catalog` | POST | DIC → 服务 | 上报 DSH 可选模型与思考档位 |
+| `/v1/fp/catalog` | GET | IR → 服务 | 读最近一次上报的模型目录 |
+| `/v1/fp/control?jobId=` | GET | DIC → 服务 | 查询是否要中断当前回答 |
+
+### 步骤与回报形状
+
+```jsonc
+{ "id": "<32 hex>", "kind": "ask", "jobId": "<32 hex>", "round": 1,
+  "slots": [ { "slot": 0, "prompt": "题目正文" } ] }
+```
+
+```jsonc
+{ "kind": "ask", "stepId": "<32 hex>", "jobId": "<32 hex>", "ok": true,
+  "results": [ { "slot": 0, "ok": true, "text": "模型回答", "ms": 812 },
+                { "slot": 1, "ok": false, "text": "", "error": "upstream 503", "ms": 1200 } ] }
+```
+
+`kind` 必须与领到的步骤一致，否则服务端按「迟到的旧结果」忽略。
+
+### 边界
+
+- 只有 `peer = dsh-ir-connect` 的宿主可以领任务或回报结果；其它来源一律 400。
+- 令牌只在本机回环使用，不出现在页面、URL 或日志里。
+- 一次测试最多 3 轮，每轮 3 个请求；三个会话在多轮之间保持不变。
+- 取消或失败时，IR 仍会下发 `archive` 步骤，让三个会话被直接归档。
+- DIC 侧每轮心跳后 `fp.pump(client)` 领一次步骤；结果按 `stepId` 幂等，重复回报不会重复执行。

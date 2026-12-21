@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { apply } from '../index.js'
 import { localCarrier } from './helpers/desktop-carrier.js'
 
-const BASE = '/_dsh/upstream-auto-continue'
+const BASE = '/_dsh/ir-connect'
 const sdk = { isAgentLoopRequest:()=>false, createUserMessage:()=>({id:'offline'}) }
 const mutation = { 'content-type':'application/json', 'x-dsh-uac-action':'1' }
 async function mount(t) {
@@ -17,7 +17,7 @@ async function mount(t) {
 test('Desktop-equivalent forwarder reaches status, settings and test on the current Host SDK shape', async t => {
   const h = await mount(t)
   assert.deepEqual([...h.routes.keys()].sort(),[BASE+'/action', BASE+'/status'])
-  assert.equal((await h.http('/upstream-auto-continue/status')).status,404)
+  assert.equal((await h.http('/ir-connect/status')).status,404)
   const status = await h.desktopFetch('.'+BASE+'/status'); assert.equal(status.status,200)
   assert.equal((await status.json()).enabled,false)
   const posted = body => h.desktopFetch('.'+BASE+'/action',{method:'POST',headers:{origin:'dsh-app://app',...mutation},body:JSON.stringify(body)})

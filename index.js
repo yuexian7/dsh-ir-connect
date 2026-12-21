@@ -3,11 +3,12 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { ContinueEngine } from './lib/engine.js'
+import { FingerprintHost } from './lib/fp.js'
 
-export const name = 'upstream-auto-continue'
+export const name = 'ir-connect'
 export const inject = ['agents', 'llm', 'webServer', 'connection', 'connection.authentication']
-const API = '/_dsh/upstream-auto-continue'
-const stateDir = () => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'upstream-auto-continue')
+const API = '/_dsh/ir-connect'
+const stateDir = () => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'ir-connect')
 // IR publishes discovery beside Magpie configuration; no source workspace is needed.
 const defaults = () => ({ enabled: false, infoFile: '' })
 
@@ -19,9 +20,10 @@ export async function apply(ctx, config = {}) {
   if (!config.ephemeral) {
     try { const stored = JSON.parse(await readFile(join(stateDir(), 'settings.json'), 'utf8')); settings = { ...settings, enabled: stored.enabled === true, ...(typeof stored.infoFile === 'string' ? { infoFile: stored.infoFile } : {}) } } catch {}
   }
-  const engine = new ContinueEngine(ctx, { ...config, sdk, settings: { ...settings, ...config.settings } })
+  const fp = new FingerprintHost(ctx, { sdk, ...(config.fp ?? {}), disabled: config.fingerprint === false })
+  const engine = new ContinueEngine(ctx, { ...config, sdk, fp, settings: { ...settings, ...config.settings } })
   const owned = []
-  ctx.effect(() => () => engine.dispose(), 'upstream-auto-continue:lifecycle')
+  ctx.effect(() => () => engine.dispose(), 'ir-connect:lifecycle')
   engine.start()
   const send = (res, status, value) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
@@ -87,7 +89,7 @@ export async function apply(ctx, config = {}) {
     } catch { return send(res, 400, { ok: false, error: 'operation-rejected' }) }
     finally { mutating = false }
   })
-  ctx.effect(() => () => { for (const off of owned) off() }, 'upstream-auto-continue:routes')
+  ctx.effect(() => () => { for (const off of owned) off() }, 'ir-connect:routes')
   // Cordis validates the resolved value of apply() as an effect. A plain object
   // is not a valid effect, so real mounts must resolve to undefined; only the
   // ephemeral test harness asks for the engine handle.

@@ -4,3 +4,4 @@ dist/
 *.tmp
 .ir-bridge*.json
 .ir-bridge-token
+.ir-fp-data.bin

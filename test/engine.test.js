@@ -83,7 +83,7 @@ test('a confirmed request continues the same session exactly once, with no promp
   assert.equal(h.sent.length, 1)
   assert.equal(h.sent[0].id, 's-1')
   assert.deepEqual(h.sent[0].message.content, [{ type: 'text', text: '继续' }])
-  assert.equal(h.sent[0].message.source.kind, 'upstream-auto-continue')
+  assert.equal(h.sent[0].message.source.kind, 'ir-connect')
   assert.equal(h.engine.sessions.get('s-1').state.lastDecision.requestId, requestId)
   assert.equal(h.engine.sessions.get('s-1').state.lastDecision.code, 'ir-confirmed')
   // A second idle transition for the same turn must not send again.
@@ -103,7 +103,7 @@ test('the acknowledged continuation carries the resume header for exactly one in
   const a = h.agent('s-1')
   h.emit('session/event', a.session, { type: 'turn/start', data: { turn: 2 } })
   h.emit('session/event', a.session, { type: 'step/start', data: { turn: 2, step: 1 } })
-  h.emit('session/event', a.session, { type: 'user/message', data: { id: message.id, source: { kind: 'upstream-auto-continue' } } })
+  h.emit('session/event', a.session, { type: 'user/message', data: { id: message.id, source: { kind: 'ir-connect' } } })
   h.emit('agent/inbox/claimed', { agent: a, message, turn: 2 })
   h.emit('agent/assistant-stream', { agent: a, frame: { type: 'start', attemptId: 'a-2', revision: 1, turn: 2, step: 1 } })
   const first = await dispatch(h, { turn: 2, attemptId: 'a-2' })

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-const target='dsh-upstream-auto-continue'
+const target='dsh-ir-connect'
 const root=resolve('.'), version=JSON.parse(await readFile(join(root,'package.json'),'utf8')).version
 const asset=join(root,'dist',version+'-final',target+'-'+version+'.tgz')
 const report=JSON.parse(await readFile(join(root,'dist',version+'-final','verification.json'),'utf8'))

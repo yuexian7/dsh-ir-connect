@@ -1,8 +1,8 @@
-# 上游异常自动继续 bundle patch.
+# IR连接 bundle patch.
 # One host row: it listens to the native llm-pi-ai header waterfall, the session
-# log, and the agent lifecycle, and it serves authenticated /_dsh/upstream-auto-continue/* to the
+# log, and the agent lifecycle, and it serves authenticated /_dsh/ir-connect/* to the
 # browser half. It never installs itself, never changes another plugin's config,
 # and never sends anything unless the user turns it on and IR confirms.
 - insert:
-    - id: upstream-auto-continue
-      name: 'dsh-upstream-auto-continue'
+    - id: ir-connect
+      name: 'dsh-ir-connect'

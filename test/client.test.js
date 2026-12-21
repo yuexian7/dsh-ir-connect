@@ -61,7 +61,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 test('the client contributes the native bundle page and a DSH settings section', async () => {
   const definition = await loadClient()
-  assert.equal(definition.id, 'dsh-upstream-auto-continue')
+  assert.equal(definition.id, 'dsh-ir-connect')
   const calls = []
   const plugin = definition.factory((name) => { assert.equal(name, 'react'); return { createElement: (type, props, ...children) => ({type,props,children}), useState() {}, useEffect() {}, useRef() {} } })
   assert.deepEqual(Array.from(plugin.inject), ['slots'])
@@ -70,15 +70,15 @@ test('the client contributes the native bundle page and a DSH settings section',
   // One panel, two entry points: the Plugins page and the Settings panel.
   assert.deepEqual(calls.map((x) => x.spec.name).sort(), ['plugins.bundle.config', 'settings.section', 'settings.section.icon'])
   const settings = calls.find((x) => x.spec.name === 'settings.section')
-  assert.equal(settings.spec.id, 'dsh-upstream-auto-continue')
+  assert.equal(settings.spec.id, 'dsh-ir-connect')
   assert.equal(typeof settings.spec.order, 'number')
-  assert.equal(settings.spec.label(), '上游异常自动继续')
+  assert.equal(settings.spec.label(), 'IR连接')
   assert.equal(typeof settings.component({}).type, 'function')
   const icon = calls.find((x) => x.spec.name === 'settings.section.icon')
-  assert.equal(icon.spec.id, 'dsh-upstream-auto-continue')
+  assert.equal(icon.spec.id, 'dsh-ir-connect')
   assert.equal(icon.component({ size: 16 }).type, 'svg')
   const config = calls.find((x) => x.spec.name === 'plugins.bundle.config')
-  assert.equal(config.spec.key, 'dsh-upstream-auto-continue')
+  assert.equal(config.spec.key, 'dsh-ir-connect')
   assert.equal(config.component({ view: 'summary' }), null)
   assert.equal(typeof config.component({ view: 'page' }).type, 'function')
 })

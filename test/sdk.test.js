@@ -8,7 +8,7 @@ test('the real SDK exposes the two capabilities the plugin relies on', () => {
   const plain = { provider: 'magpie', model: 'auto', sessionId: 's-1', messages: [], tools: [] }
   assert.equal(isAgentLoopRequest(plain), false)
   assert.equal(isAgentLoopRequest(markAgentLoopRequest(plain)), true)
-  const message = createUserMessage({ content: [{ type: 'text', text: '继续' }], source: { kind: 'upstream-auto-continue' } })
+  const message = createUserMessage({ content: [{ type: 'text', text: '继续' }], source: { kind: 'ir-connect' } })
   assert.equal(message.role, 'user')
   assert.equal(Object.isFrozen(message), true)
   assert.match(message.id, /^[0-9a-f-]{36}$/)

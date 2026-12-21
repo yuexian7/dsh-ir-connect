@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Upstream Error Auto Continue",
-    "description": "Continues the same idle session only after local IR confirms exact-request model deferral."
+    "title": "IR Connect",
+    "description": "IR Connect (DIC): runs IR-initiated fingerprint tests in three chat sessions and keeps upstream error auto-continue."
   }
 }

@@ -1,8 +1,8 @@
 {
-  "name": "dsh-upstream-auto-continue",
-  "version": "0.3.1",
+  "name": "dsh-ir-connect",
+  "version": "0.4.0",
   "type": "module",
-  "description": "上游异常自动继续 — 会话级异常中断经本机 IR 回执确认后，只对同一空闲会话自动发送「继续」",
+  "description": "IR连接（DIC）—— 承接 IR 的指纹测试：在默认工作区开 3 个聊天会话，按请求模型与思考档位收发测试内容；同时保留上游异常自动继续",
   "icon": "./icon.svg",
   "main": "index.js",
   "exports": {
@@ -12,6 +12,7 @@
     "./bridge": "./lib/bridge.js",
     "./engine": "./lib/engine.js",
     "./state": "./lib/state.js",
+    "./fp": "./lib/fp.js",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
@@ -45,6 +46,7 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.4",
     "@deepseek-ai/dsh-llm": "0.3.0-rc.1"
   },
   "peerDependenciesMeta": {

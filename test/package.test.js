@@ -5,9 +5,9 @@ import { spawnSync } from 'node:child_process'
 
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 
-test('the package is a native DSH bundle at 0.3.1', () => {
-  assert.equal(pkg.name, 'dsh-upstream-auto-continue')
-  assert.equal(pkg.version, '0.3.1')
+test('the package is a native DSH bundle at 0.4.0', () => {
+  assert.equal(pkg.name, 'dsh-ir-connect')
+  assert.equal(pkg.version, '0.4.0')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.bundle.listedByDefault, false)
@@ -21,13 +21,13 @@ test('every shipped file exists and the patch names this plugin', async () => {
     await assert.doesNotReject(stat(path), path)
   }
   const patch = await readFile('cordis.patch.yml', 'utf8')
-  assert.match(patch, /id: upstream-auto-continue/)
-  assert.match(patch, /name: 'dsh-upstream-auto-continue'/)
+  assert.match(patch, /id: ir-connect/)
+  assert.match(patch, /name: 'dsh-ir-connect'/)
 })
 
 test('the plugin exports the native Cordis surface', async () => {
   const module = await import('../index.js')
-  assert.equal(module.name, 'upstream-auto-continue')
+  assert.equal(module.name, 'ir-connect')
   assert.deepEqual(module.inject, ['agents', 'llm', 'webServer', 'connection', 'connection.authentication'])
   assert.equal(typeof module.apply, 'function')
 })

@@ -1,4 +1,13 @@
-# 上游异常自动继续 0.3.0
+# dsh-ir-connect 0.4.0（IR连接 / DIC）
+
+- 仓库与包名由 `dsh-upstream-auto-continue` 改为 `dsh-ir-connect`，标题「IR连接」，简称 **DIC**。
+- 新增指纹测试连通（`lib/fp.js`）：由 IR 发起并确认连通，DIC 在默认工作区开 3 个聊天模式会话，按请求模型与思考档位执行多轮测试，回答与错误分开回报；全部结束后由 IR 通知归档。
+- 上报 DSH 模型目录与思考档位（`/v1/fp/catalog`），供 IR 页面直接选择。
+- 保留原有「上游异常自动继续」（方案 B）的全部行为与守卫。
+- 测试：新增 `test/fp.test.js`、`test/fp-engine.test.js`、`test/fp-cross.test.js`（IR 真实 bridge 与 DIC 端到端对齐）。
+
+---
+# IR连接 0.3.0
 
 - 移除无实际必要的「IR 工作区」输入框以及硬编码的开发目录。默认直接读取当前用户 Magpie 发布的 IR 桥接发现文件，不再依赖源码工作区或固定安装路径。
 - 旧设置中的 `irWorkspace` 不再参与连接发现；已启用状态与手动指定的 `infoFile` 保留。下次保存只写有效设置。

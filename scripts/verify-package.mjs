@@ -35,7 +35,7 @@ const project = await mkdtemp(join(tmpdir(), 'uac-install-'))
 await writeFile(join(project, 'package.json'), JSON.stringify({ name: 'uac-install-check', private: true, type: 'module' }))
 run('npm', ['install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps', tarball], project)
 
-const installed = join(project, 'node_modules', 'dsh-upstream-auto-continue')
+const installed = join(project, 'node_modules', 'dsh-ir-connect')
 const manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
 const source = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 if (manifest.version !== source.version || manifest.dsh.bundle.patch !== './cordis.patch.yml') throw new Error('installed manifest is wrong')
@@ -48,9 +48,9 @@ const engineModule = await import(pathToFileURL(join(installed,'lib','engine.js'
 if (typeof bridge.BridgeClient !== 'function' || typeof bridge.discoverBridge !== 'function' || typeof engineModule.ContinueEngine !== 'function') throw new Error('installed integration exports missing')
 let clientDefinition
 runInNewContext(await readFile(join(installed,'client.js'),'utf8'),{window:{__ModuleLoader__:{load:value=>{clientDefinition=value}}}})
-if (clientDefinition?.id !== 'dsh-upstream-auto-continue' || typeof clientDefinition.factory !== 'function') throw new Error('installed client module invalid')
+if (clientDefinition?.id !== 'dsh-ir-connect' || typeof clientDefinition.factory !== 'function') throw new Error('installed client module invalid')
 const module = await import(pathToFileURL(join(installed, 'index.js')).href)
-if (module.name !== 'upstream-auto-continue' || typeof module.apply !== 'function') throw new Error('installed entry does not export the Cordis plugin')
+if (module.name !== 'ir-connect' || typeof module.apply !== 'function') throw new Error('installed entry does not export the Cordis plugin')
 
 const { Context } = await import('@deepseek-ai/cordis')
 const routes = new Map()
@@ -71,7 +71,7 @@ try {
   fiber = contextRoot.plugin(module, { sdk, discover: async () => { throw new Error('offline-check') }, settings: { enabled: false } })
   await fiber
   if (fiber.state !== 2) throw new Error('installed plugin is not ACTIVE') // FiberState.ACTIVE
-  const base = './_dsh/upstream-auto-continue'
+  const base = './_dsh/ir-connect'
   const status = await carrier.desktopFetch(base + '/status')
   if (status.status !== 200 || (await status.json()).version !== manifest.version) throw new Error('installed Desktop status route did not answer')
   const action = body => carrier.desktopFetch(base + '/action', {method:'POST',headers:{origin:'dsh-app://app','content-type':'application/json','x-dsh-uac-action':'1'},body:JSON.stringify(body)})
@@ -79,7 +79,7 @@ try {
   if (saved.status !== 200 || (await saved.json()).infoFile !== 'IR-fixture.json') throw new Error('installed settings action was not reachable')
   const tested = await action({action:'test'})
   if (tested.status !== 200 || (await tested.json()).lastTest?.ok !== false) throw new Error('installed test action did not return the offline failure')
-  if ((await carrier.http('/_dsh/upstream-auto-continue/status')).status !== 401) throw new Error('unauthenticated direct read was not rejected')
+  if ((await carrier.http('/_dsh/ir-connect/status')).status !== 401) throw new Error('unauthenticated direct read was not rejected')
   registeredRoutes = [...routes.keys()].sort()
 } finally {
   if (fiber) await fiber.dispose()

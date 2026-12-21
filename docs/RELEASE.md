@@ -4,8 +4,8 @@
 
 ## 要上传的资产
 
-- `dist/0.2.2-final/dsh-upstream-auto-continue-0.2.2.tgz`：npm 格式原生 DSH bundle（不是仓库源码压缩包）。
-- `dist/0.2.2-final/dsh-upstream-auto-continue-0.2.2.tgz.sha256`：下载完整性校验。
+- `dist/0.2.2-final/dsh-ir-connect-0.2.2.tgz`：npm 格式原生 DSH bundle（不是仓库源码压缩包）。
+- `dist/0.2.2-final/dsh-ir-connect-0.2.2.tgz.sha256`：下载完整性校验。
 
 0.2.2 保留合法 Cordis effect 返回行为，增加原生 DSH 设置入口，并修复显式测试被轮询吞掉以及 echo 前健康快照造成的双向显示滞后。运行版本、心跳和测试共用包清单版本；未保存的发现路径不会被轮询覆盖。
 

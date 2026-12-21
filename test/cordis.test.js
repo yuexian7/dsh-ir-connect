@@ -33,6 +33,6 @@ test('a real Cordis host accepts the plugin apply() result', async (t) => {
   await fiber
   // FiberState.ACTIVE: await fiber rethrows any startup error, including "Invalid effect".
   assert.equal(fiber.state, 2)
-  assert.deepEqual([...routes.keys()].sort(), ['/_dsh/upstream-auto-continue/action', '/_dsh/upstream-auto-continue/status'])
+  assert.deepEqual([...routes.keys()].sort(), ['/_dsh/ir-connect/action', '/_dsh/ir-connect/status'])
   await fiber.dispose()
 })

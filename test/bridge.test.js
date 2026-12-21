@@ -95,7 +95,7 @@ test('a challenge is echoed on the next heartbeat', async () => {
     assert.equal(bodies[0].echo, undefined)
     assert.equal(bodies[1].echo, 'ch-1')
     assert.equal(bodies[2].echo, undefined)
-    assert.equal(bodies[0].peer, 'dsh-upstream-auto-continue')
+    assert.equal(bodies[0].peer, 'dsh-ir-connect')
   } finally { await server.close() }
 })
 

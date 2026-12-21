@@ -69,7 +69,7 @@ test('both explicit initiators share one public outcome; regular heartbeats do n
   const h = harness(), peer = irPeer(h)
   assert.equal(await h.engine.connect(true),true)
   const dsh = h.engine.status(); assert.equal(dsh.lastTest.ok,true)
-  assert.deepEqual(dsh.linkTest,{from:'dsh-upstream-auto-continue',phase:'verified',at:peer.current(),verifiedAt:peer.current()})
+  assert.deepEqual(dsh.linkTest,{from:'dsh-ir-connect',phase:'verified',at:peer.current(),verifiedAt:peer.current()})
   peer.advance(4000); await h.engine.connect(); assert.deepEqual(h.engine.status().linkTest,dsh.linkTest)
   peer.advance(4000); const irNonce = peer.startIr(); await h.engine.connect()
   const status = h.engine.status()
