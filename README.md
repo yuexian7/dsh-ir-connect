@@ -65,7 +65,7 @@ git -c credential.helper= ls-remote -- https://github.com/yuexian7/dsh-ir-connec
 https://yuexian7.github.io/dsh-ir-connect/dsh-ir-connect-0.4.0.tgz
 ```
 
-该文件与 Release 资产逐字节一致，SHA-256 为 `d640543e14a9241847bc020ba4b31d061a9ef931da300b98a7dcfe43542643f2`。镜像页：<https://yuexian7.github.io/dsh-ir-connect/>。
+该文件与 Release 资产逐字节一致，SHA-256 为 `cc3ded2981f5893cfb3829fc9aa7593d340967fce4beeea6525bab788fb777dd`。镜像页：<https://yuexian7.github.io/dsh-ir-connect/>。
 
 本地/HTTPS tarball 的安装规格已对照 DSH 官方发现与安装规范核实；本次授权后的官方 CLI 升级尝试因离线供应链元数据缺失失败，正在运行的 DSH 仍为 0.2.1，没有绕过政策或手工覆盖。
 
