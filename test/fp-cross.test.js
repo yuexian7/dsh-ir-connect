@@ -1,6 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBridgeService } from '../../IR/lib/bridge-service.mjs'
+import { existsSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+// The cross test needs the IR checkout next door. After moving the DIC repo the
+// relative location may change, so look in a few known spots and let IR_REPO override.
+function findIrRepo() {
+  const here = dirname(fileURLToPath(import.meta.url))
+  const candidates = [
+    process.env.IR_REPO,
+    resolve(here, '..', '..', 'IR'),
+    resolve(here, '..', '..', 'magpie插件', 'IR'),
+    'D:/WorkSpace/magpie插件/IR',
+    'D:/WorkSpace/IR',
+  ].filter(Boolean)
+  for (const dir of candidates) if (existsSync(join(dir, 'lib', 'bridge-service.mjs'))) return dir
+  return null
+}
+
+const irRepo = findIrRepo()
+const createBridgeService = irRepo
+  ? (await import(pathToFileURL(join(irRepo, 'lib', 'bridge-service.mjs')).href)).createBridgeService
+  : null
 import { FingerprintHost } from '../lib/fp.js'
 
 // The real IR bridge service and the real DIC fingerprint host, wired through
@@ -12,7 +34,8 @@ function serviceHarness() {
   return { service, calls }
 }
 
-test('the IR bridge drives a DIC fingerprint job from open to archive', async () => {
+test('the IR bridge drives a DIC fingerprint job from open to archive', async (t) => {
+  if (!createBridgeService) return t.skip('IR checkout not found (set IR_REPO)')
   const { service } = serviceHarness()
   const info = await service.start()
   const token = info.token
@@ -63,7 +86,8 @@ test('the IR bridge drives a DIC fingerprint job from open to archive', async ()
   } finally { await service.stop() }
 })
 
-test('an unknown peer cannot poll or report a fingerprint step', async () => {
+test('an unknown peer cannot poll or report a fingerprint step', async (t) => {
+  if (!createBridgeService) return t.skip('IR checkout not found (set IR_REPO)')
   const { service } = serviceHarness()
   const info = await service.start()
   const post = async (path, body) => {
