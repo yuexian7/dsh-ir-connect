@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { ContinueEngine } from './lib/engine.js'
 import { FingerprintHost } from './lib/fp.js'
+import { defaultOutboxPath } from './lib/outbox.js'
 
 export const name = 'ir-connect'
 export const inject = ['agents', 'llm', 'webServer', 'connection', 'connection.authentication']
@@ -20,7 +21,10 @@ export async function apply(ctx, config = {}) {
   if (!config.ephemeral) {
     try { const stored = JSON.parse(await readFile(join(stateDir(), 'settings.json'), 'utf8')); settings = { ...settings, enabled: stored.enabled === true, ...(typeof stored.infoFile === 'string' ? { infoFile: stored.infoFile } : {}) } } catch {}
   }
-  const fp = new FingerprintHost(ctx, { sdk, ...(config.fp ?? {}), disabled: config.fingerprint === false })
+  // 结果投递箱落盘：插件重载/重启后，桥接服务崩溃期间没送出去的结果仍然能补发。
+  // ephemeral（离线测试与临时实例）不落盘，避免污染真实状态目录。
+  const outboxPath = config.fp?.outboxPath ?? (config.ephemeral ? null : defaultOutboxPath())
+  const fp = new FingerprintHost(ctx, { sdk, ...(config.fp ?? {}), outboxPath, disabled: config.fingerprint === false })
   const engine = new ContinueEngine(ctx, { ...config, sdk, fp, settings: { ...settings, ...config.settings } })
   const owned = []
   ctx.effect(() => () => engine.dispose(), 'ir-connect:lifecycle')

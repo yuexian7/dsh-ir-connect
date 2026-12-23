@@ -5,9 +5,9 @@ import { spawnSync } from 'node:child_process'
 
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 
-test('the package is a native DSH bundle at 0.4.0', () => {
+test('the package is a native DSH bundle at 0.4.1', () => {
   assert.equal(pkg.name, 'dsh-ir-connect')
-  assert.equal(pkg.version, '0.4.0')
+  assert.equal(pkg.version, '0.4.1')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.bundle.listedByDefault, false)

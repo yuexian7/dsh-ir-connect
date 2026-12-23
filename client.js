@@ -140,6 +140,8 @@ window.__ModuleLoader__.load({
         h('section', { style:sectionStyle }, h('h3', { style:{ margin:'0 0 8px',fontSize:14 } }, '指纹测试（由 IR 发起）'),
           h('p', { style:{ opacity:.75 } }, 'DIC 不生成题目、不保存参考答案：测试内容与回答分字段往返，比对与历史记录都在 IR 侧。'),
           ...((value?.fingerprint?.jobs ?? []).length ? value.fingerprint.jobs.map(job => h('div', { key:job.jobId, style:{ padding:'4px 0' } }, h('code', null, job.jobId.slice(0, 8)), ' · ' + job.phase + ' · 第 ' + job.round + ' 轮 · ' + job.slots.filter(s => s.state === 'done').length + '/' + job.slots.length + ' 条回答已返回')) : [h('p', { style:{ opacity:.75, marginBottom:0 } }, '当前没有指纹测试会话。')]),
+          // 积压条数：结果还没被 IR 收下的条数。桥接恢复后会自动补发。
+          value?.fingerprint?.outbox?.pending ? h('p', { style:{ opacity:.75, marginBottom:0 } }, '有 ' + value.fingerprint.outbox.pending + ' 条结果还没送达 IR，桥接恢复后会自动补发。') : null,
           value?.fingerprint?.lastError ? h('p', { role:'status' }, '最近错误：' + value.fingerprint.lastError) : null),
         h('section', { style:sectionStyle }, h('h3',null,'会话状态（不显示正文）'), ...(value?.sessions ?? []).map(s=>h('div',{key:s.sessionId,style:{padding:'7px 0'}},h('code',null,s.sessionId), ' · ' + s.status + ' · 连续 ' + s.consecutive + ' · ' + (codes[s.lastDecision?.code] || s.lastDecision?.code || '等待')))))
     }
