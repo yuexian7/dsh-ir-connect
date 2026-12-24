@@ -129,8 +129,9 @@ IR 用本地 lmfpd 参考库比对并产出结果。全部完成后 IR 通知 DI
 
 - **IR**：生成题目（challenge）、保存期望数字个数、比对参考库、写历史记录、决定轮次与取消。
 - **DIC**：只负责「按请求的模型与思考档位把题目送进 3 个聊天会话、把回答原样交回、最后归档会话」。
+  它还会按 IR 给出的 `expected`（期望数字个数）校验**被中断的回答**是否仍然合法，但不参与任何比对或评分。
 - **测试内容与测试结果严格分字段**：题目只出现在 `slots[].prompt`，回答只出现在 `results[].text`；
-  失败时 `results[].text` 为空，原因放在 `results[].error`。DIC 永远看不到期望数字个数。
+  失败时 `results[].text` 为空，原因放在 `results[].error`。`expected` 只是一个整数计数，不携带题目或答案。
 - 指纹会话由 `FingerprintHost` 持有，`engine.state()` 对它们返回 `undefined`，不参与上游异常自动继续。
 
 ### 流程
@@ -147,6 +148,9 @@ IR 页面选模型/思考档位/轮数
   → DIC 归档这 3 个会话 → POST /v1/fp/result {kind:'archive', archived:[3]}
 ```
 
+某一题失败后 IR 可以单独重问一次：下发 `step(retry)`，DIC 用一个**一次性会话**重问这一题，
+回答结束（无论成败）立即删掉该会话，再回报这一题的结果。
+
 ### 端点
 
 | 路径 | 方法 | 方向 | 说明 |
@@ -154,7 +158,7 @@ IR 页面选模型/思考档位/轮数
 | `/v1/fp/start` | POST | IR → 服务 | 开始一次测试；同一时间只允许一次 |
 | `/v1/fp/status?token=` | GET | IR → 服务 | 读进度、题目、回答与比对结果 |
 | `/v1/fp/cancel` | POST | IR → 服务 | 请求取消 |
-| `/v1/fp/poll` | POST | DIC → 服务 | 领下一步（open / ask / archive） |
+| `/v1/fp/poll` | POST | DIC → 服务 | 领下一步（open / ask / retry / archive） |
 | `/v1/fp/result` | POST | DIC → 服务 | 回报一步的结果 |
 | `/v1/fp/catalog` | POST | DIC → 服务 | 上报 DSH 可选模型与思考档位 |
 | `/v1/fp/catalog` | GET | IR → 服务 | 读最近一次上报的模型目录 |
@@ -164,7 +168,7 @@ IR 页面选模型/思考档位/轮数
 
 ```jsonc
 { "id": "<32 hex>", "kind": "ask", "jobId": "<32 hex>", "round": 1,
-  "slots": [ { "slot": 0, "prompt": "题目正文" } ] }
+  "slots": [ { "slot": 0, "prompt": "题目正文", "expected": 300 } ] }
 ```
 
 ```jsonc
@@ -174,6 +178,69 @@ IR 页面选模型/思考档位/轮数
 ```
 
 `kind` 必须与领到的步骤一致，否则服务端按「迟到的旧结果」忽略。
+
+`results[].interrupted` 只在回答被中断但格式仍然合法时出现（`"max-tokens"` / `"idle"`），
+此时 `ok` 仍为 `true`、`text` 是完整拿到的那段文本；中断且格式不合法时 `ok: false`，
+`error` 里同时写明中断原因和格式问题（见下节）。
+
+### 每题输出的上限与空闲中断
+
+一个模型如果停不下来，同一道题可能消耗无限 token。DIC 因此给每次回复加两道限制：
+
+1. **输出上限**：创建指纹会话时通过 `AgentOptions.maxTokens` 传入，默认 **1500 token**
+   （`FingerprintHost options.maxTokens` 可覆盖）。回合以 `reason.kind === "max-tokens"` 结束时
+   表示它被这个上限截断。
+2. **空闲超时**：默认 **60 秒**内没有任何输出就中断这一个回答（`options.idleMs` 可覆盖，测试用更小的值）。
+   任何 assistant 流式增量（正文、推理、工具调用增量）都算「还在输出」，会重置计时；
+   原有的 `options.timeoutMs`（默认 240 秒）仍是整轮硬上限兜底。
+
+被中断后 DIC 会校验已拿到的文本是否符合回答格式：
+
+**只允许整数列表**，每项在 **1–355** 之间，分隔符为逗号 `,` / 中文逗号 `，` / 空白 / 换行；
+整段可以被一对三个反引号组成的代码围栏包住（可带 `text` 这类语言标记）；数字个数不少于该题 `expected`
+（`expected` 缺失或 0 时不校验个数）。
+
+```jsonc
+// 被上限截断、格式不合法
+{ "slot": 0, "ok": false, "cancelled": false, "text": "", "interrupted": "max-tokens", "ms": 1200,
+  "error": "回复超过输出上限（1500 token）已中断，回答不符合格式：只输出了 37 个数字（要求 300 个）" }
+// 被上限截断、但已拿到的就是一个合法（只是短）的列表
+{ "slot": 0, "ok": true, "cancelled": false, "text": "12 34 355", "interrupted": "max-tokens", "ms": 900 }
+// 空闲中断且一个输出都没有
+{ "slot": 1, "ok": false, "cancelled": false, "text": "", "interrupted": "idle", "ms": 60000,
+  "error": "模型 60 秒内没有任何输出（空闲超时），已中断，回答不符合格式：没有输出任何数字" }
+```
+
+### 单题重试（`kind: "retry"`）
+
+某一题失败（或结果被判为不可用）后，IR 可以让 DIC 单独重问这一题，而不是重跑整轮：
+
+```jsonc
+{ "id": "<32 hex>", "kind": "retry", "jobId": "<32 hex>", "round": 2, "slot": 1,
+  "prompt": "题目正文", "expected": 300,
+  "model": { "provider": "magpie", "model": "group/ir-all", "label": "IR 全能", "reasoningEffort": "high" },
+  "sessionId": "<上一次这一题所在会话 id，可省略>" }
+```
+
+DIC 的处理顺序：
+
+1. 若 `sessionId` 指向**本实例持有**的旧会话，先删除它；未知、已归档或不属于本实例的 id 一律忽略，不报错。
+2. 在默认工作区按 `step.model` 新建 **1 个**聊天会话（同样带 `maxTokens`，标题形如「IR指纹 重试 · 模型名」）。
+3. 发同一道题（`prompt` / `expected`）并等待回答，规则与 `ask` 完全一致。
+4. **无论成功失败**，回答结束后立即删除这个新会话（不长期保留）。
+
+回报形状：
+
+```jsonc
+{ "kind": "retry", "stepId": "<32 hex>", "jobId": "<32 hex>",
+  "ok": true, "retry": true, "round": 2, "slot": 1,
+  "result": { "slot": 1, "sessionId": "退场前的一次性会话 id", "ok": true, "cancelled": false,
+              "text": "模型回答", "error": "", "ms": 812 } }
+```
+
+只有**基础设施失败**（没有会话服务、找不到默认工作区、模型缺失等）才回 `{ ok: false, error }`；
+这时 IR 应把这一题记为失败并允许再次重试。回答本身失败（超时、上游报错、格式不符）仍然回 `ok: true`，
+失败细节放在 `result.ok === false` 与 `result.error` 里。
 
 ### 边界
 
