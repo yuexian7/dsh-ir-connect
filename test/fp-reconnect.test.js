@@ -116,6 +116,7 @@ test('the pump only runs while the bridge is reachable, and the backlog is flush
 test('a bridge that stays down never loses the fingerprint state', async (t) => {
   const path = await outboxPath(t)
   const h = setup(t, { outboxPath: path, steps: [{ id: '2'.repeat(32), kind: 'archive', jobId: JOB, sessions: ['session-1'] }], failResult: true })
+  h.fp.jobs.set(JOB, { id: JOB, sessions: ['session-1'] })
   await h.engine.connect()
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(h.fp.outbox.pending().length, 1)

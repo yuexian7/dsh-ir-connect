@@ -1,6 +1,6 @@
 {
   "name": "dsh-ir-connect",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "description": "IR连接（DIC）—— 承接 IR 的指纹测试：在默认工作区开 3 个聊天会话，按请求模型与思考档位收发测试内容；同时保留上游异常自动继续",
   "icon": "./icon.svg",

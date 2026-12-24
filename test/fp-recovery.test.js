@@ -87,6 +87,7 @@ test('an archive result survives a failed delivery and is re-sent after the link
   const { ctx, archived } = fakeCtx()
   const host = new FingerprintHost(ctx, { sdk: { createUserMessage: () => ({}) }, outboxPath: path })
   const archiveStep = step('3'.repeat(32), 'archive', { sessions: ['session-1'] })
+  host.jobs.set(archiveStep.jobId, { id: archiveStep.jobId, sessions: ['session-1'] })
   const client = fakeClient([archiveStep])
 
   // 第一次：桥接不可达，结果发不出去。
@@ -121,7 +122,9 @@ test('a backlog that survives a plugin reload is still delivered after the new h
   const path = await outboxPath(t)
   const first = fakeCtx()
   const hostA = new FingerprintHost(first.ctx, { sdk: { createUserMessage: () => ({}) }, outboxPath: path })
-  const client = fakeClient([step('4'.repeat(32), 'archive', { sessions: ['session-1'] })])
+  const archiveStep = step('4'.repeat(32), 'archive', { sessions: ['session-1'] })
+  hostA.jobs.set(archiveStep.jobId, { id: archiveStep.jobId, sessions: ['session-1'] })
+  const client = fakeClient([archiveStep])
   client.failResults(1)
   await hostA.pump(client)
   assert.deepEqual(first.archived, ['session-1'])
