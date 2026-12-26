@@ -1,3 +1,9 @@
+# IR连接 0.6.2
+
+- **修复 DIC 更新后启用失败**：更新到 0.6.1 后，插件携带了一份从旧源码目录遗留的嵌套 `node_modules`，其 pnpm 目录符号链接触发 `EPERM: operation not permitted, stat ...dsh-typert-protocol`；清理后再启用还发现运行时动态 import 的 `@deepseek-ai/dsh-llm` 仅声明为 peer。0.6.2 将 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 及其必需的 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-error` 声明为正式运行时依赖，随包由 pnpm 安装，不再依赖这份残留目录。
+- **兼容性边界不变**：DSH 插件引擎范围仍为 `>=0.2.2-rc.5 <0.4.0`，内置 SDK 闭包固定为 0.2.2-rc.5；原有自动走桥、配置 ACK、上游异常自动继续和指纹测试行为不变。
+- **验证**：118 项 DIC 测试通过，`release:prepare` 打包、临时安装、真实 Cordis 挂载与运行时依赖闭包 import 通过；当前运行中的 DSH 可能缓存旧解析路径，更新后需重启一次，再确认插件已启用。
+
 # IR连接 0.6.1
 
 - **修复「上游错误后不自动继续」的主因**：以前必须手工把 DSH 的 Magpie provider baseURL 改成 IR 桥 `127.0.0.1:34679/v1`；实际配置仍指向 `3425` 时，IR 根本看不到请求，也无法生成 request-id 与回执。现在启用 DIC 后，`magpie` / `magpie-responses` / `magpie-anthropic` 请求会在内存中自动改走 IR 桥，桥再原样转发到原来的 Magpie 地址，provider/model/API 类型和 API Key 全部保持原样。停用 DIC 时完全不改地址。

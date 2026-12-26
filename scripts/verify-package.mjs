@@ -1,4 +1,4 @@
-/** Proves the shipped package installs and loads from a tarball, offline, with the real SDK present. */
+/** Proves the shipped package installs and loads from a tarball with the real SDK present. */
 import { mkdtemp, mkdir, writeFile, readFile, copyFile, constants } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
@@ -33,7 +33,16 @@ const tarball = join(staging, packed[0].filename)
 
 const project = await mkdtemp(join(tmpdir(), 'uac-install-'))
 await writeFile(join(project, 'package.json'), JSON.stringify({ name: 'uac-install-check', private: true, type: 'module' }))
-run('npm', ['install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps', tarball], project)
+let offlineInstall = true
+try {
+  run('npm', ['install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps', tarball], project)
+} catch (offlineError) {
+  // 0.6.2 起 dsh-llm 是真实运行时依赖，干净的 npm 缓存一开始没有它的传递依赖。
+  // 能离线安装就离线；缺缓存时允许联网取依赖，但仍必须从 tarball 安装并执行后面的真实加载检查。
+  if (!/ENOTCACHED|only-if-cached/.test(offlineError.message)) throw offlineError
+  offlineInstall = false
+  run('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps', tarball], project)
+}
 
 const installed = join(project, 'node_modules', 'dsh-ir-connect')
 const manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'))
@@ -89,8 +98,10 @@ try {
 
 const sdkCheck = spawnSync(process.execPath, ['-e', "import('@deepseek-ai/dsh-llm').then(m=>{if(typeof m.isAgentLoopRequest!=='function'||typeof m.createUserMessage!=='function')process.exit(2)})"], { cwd: root, encoding: 'utf8' })
 if (sdkCheck.status !== 0) throw new Error('the real @deepseek-ai/dsh-llm SDK surface is not available: ' + (sdkCheck.stderr || ''))
+const runtimeSdkCheck = spawnSync(process.execPath, ['-e', "import('@deepseek-ai/dsh-llm').then(m=>{if(typeof m.isAgentLoopRequest!=='function'||typeof m.createUserMessage!=='function')process.exit(2)})"], { cwd: installed, encoding: 'utf8' })
+if (runtimeSdkCheck.status !== 0) throw new Error('the installed package cannot import its runtime SDK closure: ' + (runtimeSdkCheck.stderr || ''))
 const sha256 = createHash('sha256').update(await readFile(tarball)).digest('hex')
-const report = { ok: true, tarball: packed[0].filename, sha256, bytes: packed[0].size, files: files.length, installed: true, offlineInstall: true, payloadMatchesSource: true, clientModule: true, integrationExports: true, routes: registeredRoutes, realSdk: true, realCordis: true, desktopEquivalent: true, unauthenticatedRefused: true }
+const report = { ok: true, tarball: packed[0].filename, sha256, bytes: packed[0].size, files: files.length, installed: true, offlineInstall, payloadMatchesSource: true, clientModule: true, integrationExports: true, routes: registeredRoutes, realSdk: true, runtimeDependencyClosure: true, realCordis: true, desktopEquivalent: true, unauthenticatedRefused: true }
 if (process.argv.includes('--release')) {
   const selected = process.argv.find(arg => arg.startsWith('--release-dir='))?.slice('--release-dir='.length) ?? 'dist/' + manifest.version + '-desktop'
   const output = resolve(root,selected)

@@ -5,15 +5,17 @@ import { spawnSync } from 'node:child_process'
 
 const pkg = JSON.parse(await readFile('package.json', 'utf8'))
 
-test('the package is a native DSH bundle at 0.6.1', () => {
+test('the package is a native DSH bundle at 0.6.2', () => {
   assert.equal(pkg.name, 'dsh-ir-connect')
-  assert.equal(pkg.version, '0.6.1')
+  assert.equal(pkg.version, '0.6.2')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.bundle.listedByDefault, false)
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.equal(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-locale'), true)
-  assert.equal(pkg.dependencies, undefined)
+  assert.equal(pkg.dependencies['@deepseek-ai/dsh-llm'], '0.2.2-rc.5')
+  assert.ok(pkg.dependencies['@deepseek-ai/cordis'] && pkg.dependencies['@deepseek-ai/dsh-error'], 'SDK 的必需 peer 也要能随包解析')
+  assert.equal(pkg.peerDependencies, undefined, 'SDK 必须由运行时 dependencies 安装，不能只声明 peer')
 })
 
 test('every shipped file exists and the patch names this plugin', async () => {
