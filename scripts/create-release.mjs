@@ -71,7 +71,7 @@ if(mode==='inspect') {
   const list=await call(path+'/releases?per_page=40'); let rel=list.find(r=>r.tag_name===tag);
   if(mode==='release') {
     if(rel)throw Error('release already exists; inspect and resume without recreating');
-    const notes=dsh ? ["由 dsh-upstream-auto-continue 改名并改造成 dsh-ir-connect（IR连接 / DIC），仓库、包名、标题一并更新。","保留原有「上游异常自动继续」（方案 B：named group / affinity / 静态 API provider / 显式 models / 一次性内存顺序）的全部行为、守卫与安全边界。","新增「指纹测试连通」：IR 确认连通后下发请求模型、思考档位与测试内容；DIC 在默认工作区开 3 个聊天模式会话执行，回答或错误原因分开回报；多轮在同一会话继续；全部结束后由 IR 通知，DIC 直接归档三个会话。","DIC 上报 DSH 模型目录与思考档位（/v1/fp/catalog），页面可直接选择；测试内容 slots[].prompt 与测试结果 results[].text/error 严格分字段。","87 项测试通过（含真实 IR bridge 服务的端到端对齐）；release 离线安装、真实 SDK/Cordis 挂载与未认证拒绝验证通过。默认关闭，不自动安装或改模型配置。"] : [];
+    const notes=dsh && existsSync(join('releases',tag+'.md')) ? [(await readFile(join('releases',tag+'.md'),'utf8'))] : dsh ? ["由 dsh-upstream-auto-continue 改名并改造成 dsh-ir-connect（IR连接 / DIC），仓库、包名、标题一并更新。","保留原有「上游异常自动继续」（方案 B：named group / affinity / 静态 API provider / 显式 models / 一次性内存顺序）的全部行为、守卫与安全边界。","新增「指纹测试连通」：IR 确认连通后下发请求模型、思考档位与测试内容；DIC 在默认工作区开 3 个聊天模式会话执行，回答或错误原因分开回报；多轮在同一会话继续；全部结束后由 IR 通知，DIC 直接归档三个会话。","DIC 上报 DSH 模型目录与思考档位（/v1/fp/catalog），页面可直接选择；测试内容 slots[].prompt 与测试结果 results[].text/error 严格分字段。","87 项测试通过（含真实 IR bridge 服务的端到端对齐）；release 离线安装、真实 SDK/Cordis 挂载与未认证拒绝验证通过。默认关闭，不自动安装或改模型配置。"] : [];
     rel=await call(path+'/releases',{method:'POST',json:{tag_name:tag,target_commitish:head,name:(dsh?'IR连接 ':'IR ')+version,body:notes.join('\n\n'),draft:dsh,prerelease:false}});
   } else if(!rel)throw Error('release not found');
   if(mode==='assets') {if(!dsh||!rel.draft)throw Error('uploads require matching draft');await inspectAssets(rel,true);}

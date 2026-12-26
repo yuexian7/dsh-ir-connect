@@ -35,7 +35,7 @@ export function harness(overrides = {}) {
   }
   const client = {
     calls: [],
-    async health() { client.calls.push('health'); return overrides.health ?? { ok: true, name: 'magpie-ir-bridge', protocol: 1, version: '0.9.0', connected: true } },
+    async health() { client.calls.push('health'); return overrides.health ?? { ok: true, name: 'magpie-ir-bridge', protocol: 1, version: '0.9.0', connected: true, upstreamURL: 'http://127.0.0.1:3425' } },
     async config() { client.calls.push('config'); return overrides.config ?? { ok: true, config: { protocol: 1, upstreamMessage: { enabled: true, statuses: [502], keywords: ['upstream error'] }, upstreamContent: { enabled: true, limit: 100, keywords: ['服务不可用'] } } } },
     async heartbeat() { client.calls.push('heartbeat'); return { ok: true, protocol: 1, at: Date.now(), challenge: '' } },
     async test() { client.calls.push('test'); return { ok: true, protocol: 1 } },
@@ -60,14 +60,14 @@ export async function dispatch(h, { sessionId = 's-1', provider = 'magpie', mode
   const options = h.sdk.mark({ provider, model, sessionId, baseURL, purpose, messages: [], tools: [] })
   const streamHandler = (h.handlers.get('llm/stream') ?? [])[0]
   const carried = new Headers()
-  let observed = null
+  let observed = null, headerRequest = null
   const next = () => ({ [Symbol.asyncIterator]: () => ({ next: async () => {
-    if (capture) observed = (h.handlers.get('llm-pi-ai/request-headers') ?? [])[0]({ provider, model, sessionId, purpose, baseURL }, carried, () => carried)
+    if (capture) { headerRequest = { provider, model, sessionId, purpose, baseURL }; observed = (h.handlers.get('llm-pi-ai/request-headers') ?? [])[0](headerRequest, carried, () => carried) }
     return { done: true, value: undefined }
   }, return: async () => ({ done: true }) }) })
   const stream = streamHandler(options, next)
   for await (const chunk of stream) void chunk
-  return { options, headers: observed ?? carried, requestId: carried.get('x-ir-bridge-request-id') ?? undefined }
+  return { options, headers: observed ?? carried, requestId: carried.get('x-ir-bridge-request-id') ?? undefined, requestBaseURL: headerRequest?.baseURL }
 }
 
 /** Start a turn and its first attempt, as the real loop does. */

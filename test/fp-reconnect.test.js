@@ -86,6 +86,11 @@ function setup(t, options = {}) {
 }
 
 const JOB = 'a'.repeat(32)
+async function waitFor(fn, ms = 1500) {
+  const end = Date.now() + ms
+  while (Date.now() < end) { if (fn()) return true; await new Promise(resolve => setTimeout(resolve, 10)) }
+  return fn()
+}
 
 test('the pump only runs while the bridge is reachable, and the backlog is flushed first after a reconnect', async (t) => {
   const path = await outboxPath(t)
@@ -93,8 +98,7 @@ test('the pump only runs while the bridge is reachable, and the backlog is flush
 
   // 第一次：桥接可达但结果发不出去（模拟桥接在提交瞬间挂了）。
   await h.engine.connect()
-  await new Promise(resolve => setTimeout(resolve, 20))
-  assert.ok(h.calls.includes('result:archive:' + '1'.repeat(32)), 'the result was attempted')
+  assert.ok(await waitFor(() => h.calls.includes('result:archive:' + '1'.repeat(32))), 'the result was attempted')
   assert.equal(h.fp.outbox.pending().length, 1, 'the undelivered result stays in the outbox')
 
   // 桥接断开：pump 完全不跑。
@@ -107,7 +111,7 @@ test('the pump only runs while the bridge is reachable, and the backlog is flush
   // 桥接恢复：先补发积压结果，再领取新步骤。
   h.setBridge(true)
   await h.engine.connect()
-  await new Promise(resolve => setTimeout(resolve, 20))
+  await waitFor(() => h.calls.includes('poll') && h.fp.outbox.pending().length === 0)
   assert.equal(h.calls[0], 'result:archive:' + '1'.repeat(32), 'the backlog is flushed first')
   assert.ok(h.calls.indexOf('poll') > 0, 'the new step is taken afterwards')
   assert.equal(h.fp.outbox.pending().length, 0, 'the backlog is empty once IR has accepted it')

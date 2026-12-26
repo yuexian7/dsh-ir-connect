@@ -99,6 +99,23 @@ test('a challenge is echoed on the next heartbeat', async () => {
   } finally { await server.close() }
 })
 
+test('the config revision is acknowledged on the next heartbeat', async () => {
+  const bodies = []
+  const server = await bridgeServer((req) => {
+    bodies.push(req.body)
+    if (req.url === '/v1/config') return { body: { ok: true, config: { protocol: 1 }, revision: 'rev-1' } }
+    return { body: { ok: true, protocol: 1, challenge: '' } }
+  })
+  try {
+    const client = new BridgeClient(await discoverBridge(await workspace(server.url)))
+    await client.heartbeat()
+    assert.equal(bodies[0].configAck, undefined)
+    await client.config()
+    await client.heartbeat()
+    assert.equal(bodies.at(-1).configAck, 'rev-1')
+  } finally { await server.close() }
+})
+
 test('refusals, timeouts, bad JSON and oversized bodies become codes, not echoed text', async () => {
   const server = await bridgeServer((req) => {
     if (req.url === '/v1/health') return { status: 401, body: { ok: false, error: 'unauthorized' } }

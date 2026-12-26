@@ -1,4 +1,4 @@
-# IR连接（DIC） · 0.5.0
+# IR连接（DIC） · 0.6.1
 
 原生 DSH 插件，包名 `dsh-ir-connect`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」。
 
@@ -7,6 +7,12 @@
 - 每会话连续最多 3 次，间隔至少 5 秒，每分钟最多 6 次；同一回合最多一次。
 - 请求/回执/ACK 必须精确关联；连通灯绿不等于模型已置后。
 - 不发送会话上下文，恢复消息正文固定为「继续」。
+
+## 0.6.1 的改动（自动走桥 + 精确同步）
+
+- **Magpie 请求自动走 IR 桥**：启用后，本插件在发起请求前把本机 `magpie` / `magpie-responses` / `magpie-anthropic` 的 `baseURL` 临时改到 IR 桥（`info.url`，有 `/v1` 的保持 `/v1`），不再要求用户手工把 provider 改成 `34679`。请求仍由 IR 桥原样转发到原来的 `3425` Magpie，provider/model/API 类型与鉴权头不变；插件停用时完全不改请求地址。此前 provider 指向 3425 时 IR 看不到请求、拿不到 request-id，自动继续自然不会触发。
+- **配置同步有明确 ACK**：IR `/v1/config` 返回配置版本，DIC 下一次心跳带 `configAck`；IR 健康状态回显 `configRevision` / `configSynced`。IR 刷新数据或改上游异常关键词后版本变化，DIC 会重新读取并确认，未确认前持续轮询。
+- **上游异常记录实时进 IR 设置页**：IR 桥收到回执就写入 `activity.upstream` 日志和 `page/live-observations.js`，设置页每 5 秒合并显示，不必等插件刷新数据。
 
 ## 0.4.0 的改动（改名 + 指纹测试连通）
 
@@ -101,23 +107,17 @@ https://yuexian7.github.io/dsh-ir-connect/dsh-ir-connect-0.4.0.tgz
 - 未指定文件时直接读取当前用户的 `~/.config/magpie/ir-bridge.json`（由已安装 IR 发布），无需开发工作区或安装目录。无效内容/权限错误保持断连。
 - info：`{v:1,url:"http://127.0.0.1:34679",token:"64位小写hex",pid,version}`。URL 必须是纯 loopback origin，不能把 `/v1` 写进 info.url。
 
-在 DSH 中**手动**把本机 Magpie provider 的 baseURL 改为 **info.url + `/v1`**：
-
-```text
-http://127.0.0.1:34679/v1
-```
-
-provider/model/API 类型保持原本机 Magpie 配置不变。其他 baseURL 不附加本插件私有头。本插件不配置其他路由地址。
+**0.6.1 起不需要手工改 provider。** 启用本插件后，发给本机 `magpie*` provider 的推理请求会在内存中自动改走 IR 桥，再原样转发到原来的 Magpie 地址（通常是 `http://127.0.0.1:3425/v1`）。provider/model/API 类型与 API Key 均保持原配置；插件停用或不是 `magpie*` 的 provider 不会改地址，也不会附加私有头。若你已手工把 provider 指向 `info.url + /v1`，同样可以工作。
 
 IR「上游错误消息检测」「上游终止正文检测」是两个独立开关，分别使用自己的匹配项；本插件只读同步，不另建一套。只开启其中一个即可使用对应检测；两者均关闭时不续。
 
 ## 恢复支持范围：方案 B
 
-当前只支持可证明安全的 named group：affinity 关闭，或缺省且可证明没有额外组选路行为；组内为静态 API provider，具有显式 models，当前调用可见模型目录与配置快照足以构成完整次序。
+优先支持可证明安全的 named group：affinity 关闭，或缺省且可证明没有额外组选路行为；组内为静态 API provider，具有显式 models，当前调用可见模型目录与配置快照足以构成完整次序。
 
 IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置于末位，选择该完整次序中首个不同的明确模型，作为唯一一次「继续」请求的目标。该恢复路由必须验证原组、同会话、有效 ACK、配置快照与一次性 resume-id。
 
-**不支持** auto group、显式 turn、动态插件账户组、复杂组限制、受限/不完整目录或未知组选路语义；这些情况拒绝自动继续，不猜测或降级放行。
+**IR 路由组也会尝试恢复**：当 named group 无法证明完整次序时，IR 会退回同一个 `group/` 别名（如 `group/ir-all`），把坏模型记入 avoid 日志后由 IR 自己的智能路由在下一请求绕开它；这仍只发一次「继续」，且必须通过原组、同会话、有效 ACK 与一次性 resume-id 校验。auto group、显式 turn、动态插件账户组、复杂组限制、受限/不完整目录或未知组选路语义仍可能拒绝，不猜测或降级放行。
 
 不会修改 providers、停用账户或持久化更改原组；不声称该一次性路由等价于运行时整个组的完整 failover，也不保证目标模型本次一定成功。只有精确回执与有效置后 ACK 通过才能发「继续」，连通灯不是授权。
 

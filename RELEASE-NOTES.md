@@ -1,3 +1,13 @@
+# IR连接 0.6.1
+
+- **修复「上游错误后不自动继续」的主因**：以前必须手工把 DSH 的 Magpie provider baseURL 改成 IR 桥 `127.0.0.1:34679/v1`；实际配置仍指向 `3425` 时，IR 根本看不到请求，也无法生成 request-id 与回执。现在启用 DIC 后，`magpie` / `magpie-responses` / `magpie-anthropic` 请求会在内存中自动改走 IR 桥，桥再原样转发到原来的 Magpie 地址，provider/model/API 类型和 API Key 全部保持原样。停用 DIC 时完全不改地址。
+- **IR 配置同步带明确 ACK**：`/v1/config` 返回配置版本；DIC 在下一心跳发送 `configAck`，IR 健康状态显示 `configRevision` / `configSynced`。IR 刷新数据或修改上游异常关键词后，DIC 会重新读取并确认，未确认前继续轮询。
+- **IR 路由组恢复**：IR 0.22.1 起，named group 无法证明完整次序时会退回同一个 `group/` 别名，把坏模型记入 avoid 后由 IR 智能路由绕开；不再直接拒绝所有带 routing/affinity 的组。
+- 忽略项：上游异常观察仍由 IR 设置页显示；DIC 只负责请求身份、回执、置后 ACK 和「继续」，不保存或回显会话正文。
+
+验证：DIC 118 项测试通过（新增自动改桥、配置 ACK 用例），构建与离线包校验通过。真实付费模型上的自动继续仍建议在用户自己的会话里做一次实机确认。
+
+---
 # IR连接 0.6.0
 
 - 指纹测试的每题回复加输出上限：通过 DSH `AgentOptions.maxTokens` 限制每次请求 1500 token，防止模型陷入死循环一直输出。

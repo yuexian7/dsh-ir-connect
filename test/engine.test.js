@@ -230,3 +230,28 @@ test('a disconnected bridge disables continuation entirely', async () => {
   assert.equal(h.sent.length, 0)
   assert.equal(h.engine.sessions.get('s-1').state.lastDecision.code, 'ir-unreachable')
 })
+
+test('Magpie provider base URL is transparently routed through the IR bridge while enabled', async () => {
+  const h = harness()
+  await h.engine.connect()
+  beginTurn(h)
+  const throughBridge = await dispatch(h, { baseURL: 'http://127.0.0.1:3425/v1' })
+  assert.equal(throughBridge.requestBaseURL, 'http://127.0.0.1:34679/v1')
+  assert.equal(throughBridge.options.baseURL, 'http://127.0.0.1:34679/v1')
+  assert.ok(throughBridge.requestId)
+  const anthropic = await dispatch(h, { provider: 'magpie-anthropic', baseURL: 'http://127.0.0.1:3425' })
+  assert.equal(anthropic.requestBaseURL, 'http://127.0.0.1:34679')
+  assert.ok(anthropic.requestId)
+  const foreign = await dispatch(h, { provider: 'other-local', baseURL: 'http://127.0.0.1:3425/v1' })
+  assert.equal(foreign.requestBaseURL, 'http://127.0.0.1:3425/v1')
+  assert.equal(foreign.requestId, undefined)
+})
+
+test('a disabled plugin never rewrites the Magpie provider URL', async () => {
+  const h = harness({ settings: { enabled: false } })
+  await h.engine.connect()
+  beginTurn(h)
+  const out = await dispatch(h, { baseURL: 'http://127.0.0.1:3425/v1' })
+  assert.equal(out.requestBaseURL, 'http://127.0.0.1:3425/v1')
+  assert.equal(out.requestId, undefined)
+})

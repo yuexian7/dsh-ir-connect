@@ -22,7 +22,7 @@
 
 ## 3. 请求方向（DSH → IR）
 
-Provider 的 baseURL 必须**恰好**是 `<info.url>/v1`（协议/主机/端口/路径逐段相等），否则不加任何私有头。
+0.6.1 起，对 `magpie` / `magpie-responses` / `magpie-anthropic` provider，客户端会在内存中把请求 baseURL 临时改到 `<info.url>`（有 `/v1` 的保持 `/v1`），再按原密码与 API Key 由桥转发；provider/model/API 类型与配置不改。没有上游地址、插件停用或非 `magpie*` provider 时仍要求 baseURL **恰好**是 `<info.url>/v1`，否则不加任何私有头。
 每次推理调用（仅主回合：非 `purpose`、`sessionId` 存在、确为 agent-loop 组装）新增：
 
 | Header | 内容 |
@@ -84,9 +84,9 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 
 ## 6. 健康、心跳与连通灯
 
-- `POST /v1/heartbeat` / `POST /v1/test`：`{ peer: "dsh-ir-connect", version: "0.2.1", echo?: <上次 challenge> }`，≤5 秒一次（15 秒内有效）；返回 `{ ok, protocol: 1, at, config, challenge? }`。
-- `GET /v1/health`：`{ ok, name: "magpie-ir-bridge", protocol: 1, version, connected, peer, lastSeen }`。
-- `GET /v1/config`：`{ ok, config: { protocol: 1, upstreamMessage: { enabled, statuses, keywords }, upstreamContent: { enabled, limit, keywords }, terminalKeywords: [] } }`。
+- `POST /v1/heartbeat` / `POST /v1/test`：`{ peer: "dsh-ir-connect", version: "0.6.1", echo?: <上次 challenge>, configAck?: <配置版本> }`，≤5 秒一次（15 秒内有效）；返回 `{ ok, protocol: 1, at, challenge? }`。`configAck` 只在读取过 `/v1/config` 后发送。
+- `GET /v1/health`：`{ ok, name: "magpie-ir-bridge", protocol: 1, version, connected, peer, lastSeen, upstreamURL, configRevision, configAck, configSynced }`。
+- `GET /v1/config`：`{ ok, config: { protocol: 1, upstreamMessage: { enabled, statuses, keywords }, upstreamContent: { enabled, limit, keywords }, terminalKeywords: [] }, revision: <24位hex> }`。IR 刷新数据或修改关键词后 `revision` 变化，客户端应重新读取并在下一次心跳 `configAck` 该值。
 - 灯：DSH→IR 看最近 15 秒握手；IR→DSH 看最多 120 秒前的真实 `proofAt`（旧 health 可用 `verifiedAt` 或新鲜的显式 `roundtrip: true`）。`connected` 本身不是回显凭据；**灯绿不代表本次模型已置后**，只有第 4、5 节的回执与 ACK 才构成授权。
 - DSH 显式测试：保留测试前的健康快照，回显 `/v1/test` 响应的全新 challenge，随后再读 health，仅其 `verifiedChallenges` 或 `acknowledgedChallenge` 包含该 challenge 才算本次成功。不会把旧 proofAt 当成本次成功。
 - 新版 health 可提供 `linkTest: {from,phase,at,verifiedAt}`，仅显式测试更新。DSH 只采纳允许的发起方、阶段和时间戳；旧 IR 不提供时显示本机测试记录，不虚构远端结果。质询值和原始 health 不送到浏览器。
