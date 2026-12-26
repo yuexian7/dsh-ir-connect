@@ -2,6 +2,7 @@
 // Only the two named projects and official GitHub endpoints are accepted. Never print credentials.
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { createHash } from 'node:crypto';
 const owner = 'yuexian7';
