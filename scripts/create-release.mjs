@@ -54,7 +54,7 @@ if(mode==='inspect') {
     if (!dsh) return;
     const dir=process.argv[3]; if (!dir) throw Error('verified asset directory required');
     const report=JSON.parse(await readFile(join(dir,'verification.json'),'utf8'));
-    if(!report.ok||!report.offlineInstall||!report.payloadMatchesSource||report.tarball!==bundle) throw Error('invalid package verification');
+    if(!report.ok||!report.offlineInstall||!report.payloadMatchesSource||report.zeroRuntimeDependencies!==true||report.hostSdkResolution!==true||report.tarball!==bundle) throw Error('invalid package verification');
     const files=await call(path+'/releases/'+rel.id+'/assets');
     for(const name of assets){
       const data=await readFile(join(dir,name)), hash=sha(data);

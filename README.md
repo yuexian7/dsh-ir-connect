@@ -1,4 +1,4 @@
-# IR连接（DIC） · 0.7.0
+# IR连接（DIC） · 0.7.1
 
 原生 DSH 插件，包名 `dsh-ir-connect`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」。
 
@@ -7,6 +7,17 @@
 - 每会话连续最多 3 次，间隔至少 5 秒，每分钟最多 6 次；同一回合最多一次。
 - 请求/回执/ACK 必须精确关联；连通灯绿不等于模型已置后。
 - 不发送会话上下文，恢复消息正文固定为「继续」。
+
+## 0.7.1 · 修复安装失败（零运行时依赖）
+
+0.6.2/0.7.0 把 `@deepseek-ai/dsh-llm`、`@deepseek-ai/cordis`、`@deepseek-ai/dsh-error` 写进了运行时 `dependencies`。每次安装或升级 DIC，pnpm 都要在 profile 里解析并重建约 20 多个包；在 Windows 上，这会触发对已有包目录的重新导入和替换。被运行中的 DSH 加载的 `dsh-rewind-plugin` 带有原生 `store.node`，pnpm 无法替换它的 `lib` 目录，于是报 `ERR_PNPM_EPERM`。多出来的 npm registry 与 GitHub 请求也放大了超时、连接重置等网络失败。DRP 没有运行时依赖，所以不会触发这条路径。
+
+0.7.1 的修复：
+
+- 删除运行时的 `dependencies`、`optionalDependencies` 和 `peerDependencies`；SDK 不再随插件安装，只由宿主提供。
+- `lib/host-sdk.js` 只从 `DSH_INSTALL_DIR` 或宿主运行路径解析 `@deepseek-ai/dsh-llm`，保证使用的是宿主同一个模块实例（主循环请求标记是模块内 WeakSet，装第二份就会识别失败）。
+- 发布门禁用空 npm 缓存执行 `--offline` 安装，并拒绝任何运行时依赖字段；安装包只有一个 tarball，不需要联网解析依赖。
+- 指纹测试、自动继续和 0.7.0 的 DSH 0.4 迁移行为不变。
 
 ## 0.7.0 · DSH 0.4 迁移
 
@@ -18,7 +29,7 @@
 
 验证范围：离线回归、安装包和宿主 SDK 请求标记；未调用真实模型，未在尚未发布的 DSH 0.4.0 正式版上验收。
 
-## 0.6.2 的改动（更新与 SDK 运行时依赖）
+## 0.6.2 的改动（历史；SDK 运行时依赖已于 0.7.1 移除）
 
 - **修复 DIC 更新后插件启用失败 / EPERM**：有些已安装目录残留了从另一个源码目录复制来的插件级 `node_modules`，里面的 pnpm 符号链接在更新后 `stat` 报 EPERM；清理这份陈旧依赖后，DIC 动态加载的 `@deepseek-ai/dsh-llm` 又暴露出仅声明 peer、实际未被安装的问题。0.6.2 把 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 及其运行时需要的 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-error` 放入正式 `dependencies`，由插件管理器正常解析安装，不再依赖 profile 中遗留的插件级 `node_modules`；同步更新锁文件与包测试，并在离线 tarball 校验中实际从安装目录 import 依赖闭包。
 
@@ -75,43 +86,25 @@
 
 需要 DSH **^0.4.0-rc.1**、Node **24.9.0 或以上**和支持本协议的本机 Magpie IR 对端。
 
-DSH 支持两种安装地址：
+**推荐直接用 Release 资产 URL**（不执行 Git 探测，只下载一个 tarball）：
 
-- **GitHub 仓库地址**（DSH 会先执行 `git ls-remote` 检查连接）：
-  `github:yuexian7/dsh-ir-connect`
-  或 `https://github.com/yuexian7/dsh-ir-connect`
-- **Release 资产 URL**（不执行 Git 检查，直接由 pnpm 下载）：
-  `https://github.com/yuexian7/dsh-ir-connect/releases/download/v0.4.0/dsh-ir-connect-0.4.0.tgz`
+`https://github.com/yuexian7/dsh-ir-connect/releases/download/v0.7.1/dsh-ir-connect-0.7.1.tgz`
 
-> 如果安装日志出现 `git -c credential.helper= ls-remote -- https://github.com/... HEAD` 超时，说明当前网络无法通过 Git 访问 GitHub。请确保 Git 能访问 `github.com`（必要时为 Git 配置代理），或改用下方的资产 URL / Pages 镜像；这不是安装包本身的问题。
+从 0.7.1 起，安装包**没有任何运行时依赖**：不会要求 pnpm 安装 `@deepseek-ai/*`，不会重建 profile 依赖树，也不会重新链接其他插件（包括被 DSH 加载的 `dsh-rewind-plugin`）。安装或升级只处理 DIC 自己。
 
-1. 也可以从发布方 GitHub Release 的 **Assets** 下载 `dsh-ir-connect-0.4.0.tgz`，不是自动生成的 Source code 压缩包。
+也可以填 GitHub 仓库地址 `github:yuexian7/dsh-ir-connect` 或 `https://github.com/yuexian7/dsh-ir-connect`；DSH 会先执行 `git ls-remote`，网络差时可能超时，因此优先使用上面的资产 URL。
+
+1. 从 GitHub Release 的 **Assets** 下载 `dsh-ir-connect-0.7.1.tgz`，不是自动生成的 Source code 压缩包。
 2. 可下载同名 `.tgz.sha256` 核对 SHA-256。Windows PowerShell 示例：
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 "C:\Downloads\dsh-ir-connect-0.4.0.tgz"
+   Get-FileHash -Algorithm SHA256 "C:\Downloads\dsh-ir-connect-0.7.1.tgz"
    ```
 
 3. 在 DSH「插件」安装入口填入下载文件的**绝对路径**；也可填发布资产的完整 HTTPS 下载 URL（以 `.tgz` 结尾）。该安装是用户手动操作，插件不会自行安装。
-4. bundle 加载后，打开 DSH「设置 → IR连接」（也可从「插件」详情页配置区进入）；确认发现配置，先测试双向连通，再明确勾选启用。更新后刷新现有页面；若 Host 仍报告旧版本，重载插件或重启 DSH 后再确认状态版本为 0.4.0。
+4. bundle 加载后，打开 DSH「设置 → IR连接」（也可从「插件」详情页配置区进入）；确认发现配置，先测试双向连通，再明确勾选启用。更新后刷新现有页面；若 Host 仍报告旧版本，重载插件或重启 DSH 后再确认状态版本为 0.7.1。
 
-### github.com 无法直连时
-
-GitHub Release 仍在原仓库；但 DSH Host 的 Git/HTTPS 可能连不上 `github.com`，此时安装日志会出现：
-
-```text
-git -c credential.helper= ls-remote -- https://github.com/yuexian7/dsh-ir-connect HEAD
-```
-
-这是 DSH 对 **仓库地址** 的 Git 探测。改用同一 Release 资产的 GitHub Pages 镜像，不经过 Git 检查：
-
-```text
-https://yuexian7.github.io/dsh-ir-connect/dsh-ir-connect-0.4.0.tgz
-```
-
-该文件与 Release 资产逐字节一致，SHA-256 为 `cc3ded2981f5893cfb3829fc9aa7593d340967fce4beeea6525bab788fb777dd`。镜像页：<https://yuexian7.github.io/dsh-ir-connect/>。
-
-本地/HTTPS tarball 的安装规格已对照 DSH 官方发现与安装规范核实；本次授权后的官方 CLI 升级尝试因离线供应链元数据缺失失败，正在运行的 DSH 仍为 0.2.1，没有绕过政策或手工覆盖。
+如果安装日志仍出现 `ERR_PNPM_EPERM ... dsh-rewind-plugin_tmp_*`，说明本机 profile 里旧的 rewind 包已被前几次失败改坏且仍被进程占用；这不是 DIC 0.7.1 的依赖树问题。退出 DSH 后重新安装 rewind 或重启一次，再安装 DIC 资产即可。
 
 ## 本机连接配置
 
@@ -149,7 +142,7 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 node scripts/build.mjs
 node --test "test/**/*.test.js"
 node scripts/verify-package.mjs
-node scripts/verify-package.mjs --release --release-dir=dist/0.4.0
+node scripts/verify-package.mjs --release --release-dir=dist/0.7.1-desktop
 ```
 
 最后一条在离线 tarball 安装、导入、Host 路由及真实 SDK 能力检查通过后，将已验证资产与 SHA-256 留在 `dist/`，拒绝覆盖旧版本资产。Host 路由检查使用真实 Cordis 宿主挂载，会校验 `apply()` 的返回值是否为合法 effect，而不是只调用函数的假 ctx。测试不使用真实会话，安装检查仅在独立临时目录；发布/提交/推送由 lead 统一负责。

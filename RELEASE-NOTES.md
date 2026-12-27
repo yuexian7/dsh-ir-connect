@@ -1,3 +1,13 @@
+# IR连接 0.7.1
+
+- **修复 DIC 安装/升级反复失败（ERR_PNPM_EPERM）**：0.6.2 和 0.7.0 把 `@deepseek-ai/dsh-llm`、`@deepseek-ai/cordis`、`@deepseek-ai/dsh-error` 作为运行时 `dependencies`。pnpm 因此在每次 DIC 安装时重建整个 profile 依赖树；Windows 上重新导入 `dsh-rewind-plugin` 时，正被 DSH 加载的原生 `store.node` 无法替换，报 `dsh-rewind-plugin_tmp_*\lib` EPERM。
+- **修复网络失败放大**：上述依赖还会额外请求 npm registry 和 GitHub，网络稍差就出现超时、连接重置或低带宽重试。0.7.1 的 tarball 没有任何运行时依赖，安装只下载 DIC 一个包；发布门禁用空 npm 缓存执行 `--offline` 安装，不需要依赖仓库。
+- **仍使用宿主 SDK**：`lib/host-sdk.js` 只从 `DSH_INSTALL_DIR` 或宿主运行路径解析 `@deepseek-ai/dsh-llm`，不把第二份 SDK 装进 profile。这样主循环请求标记仍是宿主同一模块实例。
+- **安装建议**：优先使用 Release 资产 URL `https://github.com/yuexian7/dsh-ir-connect/releases/download/v0.7.1/dsh-ir-connect-0.7.1.tgz`，避免 GitHub 仓库地址的 `git ls-remote` 探测。
+- 兼容范围仍为 DSH `^0.4.0-rc.1`。功能行为与 0.7.0 相同，无迁移步骤。
+
+验证：DIC 127 项测试通过；tarball 空缓存离线安装、无嵌套依赖、宿主 SDK 定位、真实 Cordis 挂载与未认证拒绝检查通过。测试不向真实模型发请求，也未在本机 DSH profile 安装插件。
+
 # IR连接 0.7.0
 
 适配 DSH 0.4（`^0.4.0-rc.1`），已对照 Desktop 0.4.0-rc.1 验证。使用 DSH 0.3 的用户请保留 DIC 0.6.2。
