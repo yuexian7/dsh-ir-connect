@@ -1,4 +1,8 @@
-# 0.2.2 发布与验收边界
+# 0.7.0 发布与验收边界
+
+0.7.0 适配 DSH `^0.4.0-rc.1`。安装包 `dist/0.7.0-desktop/dsh-ir-connect-0.7.0.tgz`（58,506 字节，SHA-256 `9f87ba29…399605b2`）已随 `v0.7.0` 发布，校验文件同名 `.tgz.sha256`。
+
+构建流程不变：`npm run release:prepare`，其中 `verify-package.mjs --release` 只在 `dist/` 内写入，不覆盖既有资产。发布用 `node scripts/create-release.mjs release|assets|publish|verify dist/0.7.0-desktop`，要求标签已推送且指向 HEAD。
 
 0.2.2 移除「IR 工作区」设置和硬编码开发路径，默认读取 Magpie 发布的本机发现文件；忽略旧 irWorkspace，保留可选的手动 infoFile。
 
