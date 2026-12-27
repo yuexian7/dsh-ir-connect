@@ -231,20 +231,45 @@ test('a disconnected bridge disables continuation entirely', async () => {
   assert.equal(h.engine.sessions.get('s-1').state.lastDecision.code, 'ir-unreachable')
 })
 
-test('Magpie provider base URL is transparently routed through the IR bridge while enabled', async () => {
-  const h = harness()
+test('DSH 0.4 frozen routes: direct Magpie gets no private headers, configured bridge works', async t => {
+  const h = harness(); t.after(() => h.engine.dispose())
   await h.engine.connect()
   beginTurn(h)
-  const throughBridge = await dispatch(h, { baseURL: 'http://127.0.0.1:3425/v1' })
-  assert.equal(throughBridge.requestBaseURL, 'http://127.0.0.1:34679/v1')
-  assert.equal(throughBridge.options.baseURL, 'http://127.0.0.1:34679/v1')
-  assert.ok(throughBridge.requestId)
-  const anthropic = await dispatch(h, { provider: 'magpie-anthropic', baseURL: 'http://127.0.0.1:3425' })
-  assert.equal(anthropic.requestBaseURL, 'http://127.0.0.1:34679')
-  assert.ok(anthropic.requestId)
+  for (const [provider, suffix] of [['magpie', '/v1'], ['magpie-anthropic', '']]) {
+    const baseURL = 'http://127.0.0.1:3425' + suffix
+    const direct = await dispatch(h, { provider, baseURL })
+    assert.equal(direct.requestBaseURL, baseURL)
+    assert.equal(direct.options.baseURL, undefined)
+    assert.deepEqual([...direct.headers], [])
+    assert.equal(h.engine.status().routing, 'direct')
+    const bridged = await dispatch(h, { provider, baseURL: 'http://127.0.0.1:34679' + suffix })
+    assert.ok(bridged.requestId)
+    assert.equal(h.engine.status().routing, 'bridge')
+  }
   const foreign = await dispatch(h, { provider: 'other-local', baseURL: 'http://127.0.0.1:3425/v1' })
   assert.equal(foreign.requestBaseURL, 'http://127.0.0.1:3425/v1')
   assert.equal(foreign.requestId, undefined)
+})
+
+test('request-finish forwards the waterfall once and only records failed attempts', async t => {
+  const h = harness(); t.after(() => h.engine.dispose())
+  const agent = beginTurn(h)
+  const finish = h.handlers.get('agent/request-finish')[0]
+  const state = h.engine.state(agent).state
+  let calls = 0
+  const result = { kind: 'retry' }
+  for (const kind of ['stop', 'tool-calls', 'max-tokens', 'error', 'aborted']) {
+    const reason = { kind, failure: { code: 'SERVER', message: kind, status: 502 } }
+    const config = { provider: 'magpie-responses', model: 'auto' }
+    assert.equal(await finish({ agent, turn: 1, step: 2, config, reason }, async () => { calls++; return result }), result)
+    if (kind === 'error' || kind === 'aborted') {
+      assert.equal(state.lastError.provider, config.provider)
+      assert.equal(state.lastError.message, kind)
+      assert.equal(state.lastError.status, 502)
+    } else assert.equal(state.lastError, null)
+  }
+  assert.equal(calls, 5)
+  assert.deepEqual(h.sent, [])
 })
 
 test('a disabled plugin never rewrites the Magpie provider URL', async () => {

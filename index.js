@@ -1,5 +1,8 @@
 /** Native DSH/Cordis plugin entry; never installs or edits DSH/IR configuration. */
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { homedir } from 'node:os'
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { ContinueEngine } from './lib/engine.js'
@@ -7,15 +10,28 @@ import { FingerprintHost } from './lib/fp.js'
 import { defaultOutboxPath } from './lib/outbox.js'
 
 export const name = 'ir-connect'
-export const inject = ['agents', 'llm', 'webServer', 'connection', 'connection.authentication']
+export const inject = ['agents', 'llm', 'webServer', 'connection', 'connection:authentication']
 const API = '/_dsh/ir-connect'
 const stateDir = () => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'ir-connect')
 // IR publishes discovery beside Magpie configuration; no source workspace is needed.
 const defaults = () => ({ enabled: false, infoFile: '' })
 
+// Loop request identity lives in a module-local WeakSet. A profile dependency
+// of the same version is still a different instance from the Host SDK.
+async function loadSdk() {
+  const dir = process.env.DSH_INSTALL_DIR
+  if (dir && isAbsolute(dir) && existsSync(join(dir, 'package.json'))) {
+    const host = createRequire(join(dir, 'package.json'))
+    if (host('./package.json').name === '@deepseek-ai/dsh') {
+      return import(pathToFileURL(host.resolve('@deepseek-ai/dsh-llm')).href)
+    }
+  }
+  return import('@deepseek-ai/dsh-llm')
+}
+
 /** Dependency can be injected by offline tests; real mounts use the actual SDK. */
 export async function apply(ctx, config = {}) {
-  const sdk = config.sdk ?? await import('@deepseek-ai/dsh-llm')
+  const sdk = config.sdk ?? await loadSdk()
   if (typeof sdk.isAgentLoopRequest !== 'function' || typeof sdk.createUserMessage !== 'function') throw new Error('DSH SDK 缺少 isAgentLoopRequest / createUserMessage，请使用受支持的 DSH 版本')
   let settings = defaults()
   if (!config.ephemeral) {

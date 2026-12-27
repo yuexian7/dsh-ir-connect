@@ -57,12 +57,12 @@ export function harness(overrides = {}) {
  * headers the pi-ai hook added. Returns the issued request identity.
  */
 export async function dispatch(h, { sessionId = 's-1', provider = 'magpie', model = 'auto', baseURL = 'http://127.0.0.1:34679/v1', purpose, capture = true } = {}) {
-  const options = h.sdk.mark({ provider, model, sessionId, baseURL, purpose, messages: [], tools: [] })
+  const options = Object.freeze(h.sdk.mark({ provider, model, sessionId, purpose, messages: [], tools: [] }))
   const streamHandler = (h.handlers.get('llm/stream') ?? [])[0]
   const carried = new Headers()
   let observed = null, headerRequest = null
   const next = () => ({ [Symbol.asyncIterator]: () => ({ next: async () => {
-    if (capture) { headerRequest = { provider, model, sessionId, purpose, baseURL }; observed = (h.handlers.get('llm-pi-ai/request-headers') ?? [])[0](headerRequest, carried, () => carried) }
+    if (capture) { headerRequest = Object.freeze({ provider, model, sessionId, purpose, baseURL }); observed = (h.handlers.get('llm-pi-ai/request-headers') ?? [])[0](headerRequest, carried, () => carried) }
     return { done: true, value: undefined }
   }, return: async () => ({ done: true }) }) })
   const stream = streamHandler(options, next)
@@ -84,7 +84,8 @@ export function beginTurn(h, { sessionId = 's-1', turn = 1, step = 1, attemptId 
 /** Close the attempt, record the failure, close the turn, and go idle. */
 export async function failTurn(h, { a, turn = 1, step = 1, attemptId = 'a-1', reason, failure, settle = 'committed' } = {}) {
   const session = a.session
-  if (failure) h.emit('agent/request-error', { agent: a, turn, step, provider: 'magpie', failure, signal: new AbortController().signal }, () => Promise.resolve(undefined))
+  // 0.4：每次模型请求尝试结束都派发 agent/request-finish，失败原因在 reason 里。
+  if (failure) h.emit('agent/request-finish', { agent: a, turn, step, attemptId, config: { provider: 'magpie', model: 'auto' }, reason: { kind: 'error', failure }, startTime: 0, endTime: 1, retryPolicy: undefined, signal: new AbortController().signal }, () => Promise.resolve(undefined))
   h.emit('agent/assistant-stream', { agent: a, frame: { type: 'end', attemptId, revision: 2, index: 0, outcome: settle === 'committed' ? { kind: 'committed', eventType: 'assistant/attempt', seq: 5 } : { kind: 'abandoned' } } })
   h.emit('session/event', session, { type: 'turn/end', data: { turn, reason: reason ?? { kind: 'error', error: failure ?? { message: 'upstream error: 服务不可用', code: 'PROVIDER', status: 502 } } } })
   h.emit('agent/status', { agent: a, status: 'idle' })

@@ -33,9 +33,13 @@ async function ownedFixture(t) {
   const archived = []
   const root = await mkdtemp(join(tmpdir(), 'dic-fp-limits-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const workspace = { id: 'ws-default', path: root, async attachSession() {}, async detachSession() {} }
+  // 0.4.0 形状：工作区不再有 path，目录在它拥有的默认环境里。
+  const workspace = { id: 'ws-default', defaultEnvironmentId: 'env-default', async attachSession() {}, async detachSession() {} }
   const registry = { list: () => [workspace], get: (id) => (id === workspace.id ? workspace : undefined),
-    async archiveSession(id) { archived.push(id) }, async unarchiveSession() {} }
+    environments: { mainDirectory: (id) => (id === workspace.defaultEnvironmentId ? root : undefined) },
+    async archiveSession(id) { archived.push(id) }, async unarchiveSession() {},
+    async deleteSession(id) { agents.delete(id); sessions.delete(id); events.push('removed:' + id);
+      await rm(join(root, id), { recursive: true, force: true }); return [id] } }
   const controller = { async selectModel() { return {} }, async rename(request) { titles.set(request.sessionId, request.title); return request } }
   const ctx = {
     on(name, fn) { const list = handlers.get(name) ?? []; list.push(fn); handlers.set(name, list); return () => {} },
@@ -65,7 +69,7 @@ async function ownedFixture(t) {
       if (name === 'agentPresets') return { async resolve() { return { id: 'chat' } }, async mount() {} }
       if (name === 'workspaceRegistry') return registry
       if (name === 'workspaceController') return { async initializeDefault() { return { workspace: { workspaceId: 'ws-default' } } } }
-      if (name === 'sessionPersistence') return { async stat(id) {
+      if (name === 'sessionPersistence') return { capabilities: () => ({ delete: true }), async list() { return [...sessions.values()] }, async stat(id) {
         const entry = sessions.get(id)
         return entry ? { header: entry.header, location: { kind: 'jsonl', path: join(entry.dir, 'session.v4.jsonl.zstd') } } : undefined
       } }
@@ -246,7 +250,8 @@ test('a retry step deletes the old session, asks in a fresh one and deletes that
   const newId = answer.sessionId
   assert.notEqual(newId, oldId)
   // 旧会话先删、新会话建好答完再删：中间不长期保留任何会话。
-  assert.deepEqual(fixture.events, ['created:' + oldId, 'deleted:' + oldId, 'created:' + newId, 'deleted:' + newId])
+  assert.deepEqual(fixture.events, ['created:' + oldId, 'deleted:' + oldId, 'removed:' + oldId,
+    'created:' + newId, 'deleted:' + newId, 'removed:' + newId])
   assert.equal(host.ownedSessions.size, 0)
   assert.equal(host.waiting.size, 0)
   assert.match(fixture.titles.get(newId), /重试/)

@@ -69,15 +69,14 @@ contextRoot.provide('llm', {})
 const carrier = localCarrier(routes)
 contextRoot.provide('webServer', carrier.webServer)
 contextRoot.provide('connection', carrier.connection)
-contextRoot.provide('connection.authentication', {})
-const sdk = await import('@deepseek-ai/dsh-llm')
+contextRoot.provide('connection:authentication', {})
 const previousHome = process.env.DSH_HOME
 process.env.DSH_HOME = await mkdtemp(join(tmpdir(), 'uac-verify-home-'))
 let fiber
 let registeredRoutes = []
 try {
   // Mount through the real Cordis host: this rejects an apply() result that is not a valid effect.
-  fiber = contextRoot.plugin(module, { sdk, discover: async () => { throw new Error('offline-check') }, settings: { enabled: false } })
+  fiber = contextRoot.plugin(module, { discover: async () => { throw new Error('offline-check') }, settings: { enabled: false } })
   await fiber
   if (fiber.state !== 2) throw new Error('installed plugin is not ACTIVE') // FiberState.ACTIVE
   const base = './_dsh/ir-connect'

@@ -1,3 +1,13 @@
+# IR连接 0.7.0
+
+适配 DSH 0.4（`^0.4.0-rc.1`），已对照 Desktop 0.4.0-rc.1 验证。使用 DSH 0.3 的用户请保留 DIC 0.6.2。
+
+- 使用宿主 SDK 识别主循环请求，修复插件单独安装依赖时无法识别请求的问题。改用 `agent/request-finish` 读取失败原因，成功请求不触发失败处理。
+- 指纹测试使用默认环境主目录，按工作区登记会话。清理改用 DSH 原生删除接口，先检查归属、活动和关联会话，再核验删除结果。
+- **升级注意**：DSH 0.4 的请求地址只读。使用自动继续时，请把本机 Magpie 的 `baseURL` 设为「IR连接」显示的 IR 桥地址（原来不带 `/v1` 的仍不带）。已有桥地址无需修改。直连不会附加私有头，也不会产生恢复所需的回执。
+
+验证范围：离线回归、安装包和宿主 SDK 请求标记；未调用真实模型，未在尚未发布的 DSH 0.4.0 正式版上验收。
+
 # IR连接 0.6.2
 
 - **修复 DIC 更新后启用失败**：更新到 0.6.1 后，插件携带了一份从旧源码目录遗留的嵌套 `node_modules`，其 pnpm 目录符号链接触发 `EPERM: operation not permitted, stat ...dsh-typert-protocol`；清理后再启用还发现运行时动态 import 的 `@deepseek-ai/dsh-llm` 仅声明为 peer。0.6.2 将 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 及其必需的 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-error` 声明为正式运行时依赖，随包由 pnpm 安装，不再依赖这份残留目录。

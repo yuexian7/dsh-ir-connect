@@ -63,5 +63,5 @@ test('concurrent settings and test actions cannot replace the in-flight action r
 })
 
 test("declares authentication dependency required by real Cordis admission", async()=>{
- const {inject}=await import("../index.js");assert.ok(inject.includes("connection.authentication"));
+ const {inject}=await import("../index.js");assert.ok(inject.includes("connection:authentication"));
 });

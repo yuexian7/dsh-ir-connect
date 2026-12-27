@@ -1,4 +1,4 @@
-# IR连接（DIC） · 0.6.2
+# IR连接（DIC） · 0.7.0
 
 原生 DSH 插件，包名 `dsh-ir-connect`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」。
 
@@ -8,13 +8,21 @@
 - 请求/回执/ACK 必须精确关联；连通灯绿不等于模型已置后。
 - 不发送会话上下文，恢复消息正文固定为「继续」。
 
+## 0.7.0 · DSH 0.4 迁移
+
+适配 DSH 0.4（`^0.4.0-rc.1`），已对照 Desktop 0.4.0-rc.1 验证。使用 DSH 0.3 的用户请保留 DIC 0.6.2。
+
+- 使用宿主 SDK 识别主循环请求，修复插件单独安装依赖时无法识别请求的问题。改用 `agent/request-finish` 读取失败原因，成功请求不触发失败处理。
+- 指纹测试使用默认环境主目录，按工作区登记会话。清理改用 DSH 原生删除接口，先检查归属、活动和关联会话，再核验删除结果。
+- **升级注意**：DSH 0.4 的请求地址只读。使用自动继续时，请把本机 Magpie 的 `baseURL` 设为「IR连接」显示的 IR 桥地址（原来不带 `/v1` 的仍不带）。已有桥地址无需修改。直连不会附加私有头，也不会产生恢复所需的回执。
+
+验证范围：离线回归、安装包和宿主 SDK 请求标记；未调用真实模型，未在尚未发布的 DSH 0.4.0 正式版上验收。
+
 ## 0.6.2 的改动（更新与 SDK 运行时依赖）
 
 - **修复 DIC 更新后插件启用失败 / EPERM**：有些已安装目录残留了从另一个源码目录复制来的插件级 `node_modules`，里面的 pnpm 符号链接在更新后 `stat` 报 EPERM；清理这份陈旧依赖后，DIC 动态加载的 `@deepseek-ai/dsh-llm` 又暴露出仅声明 peer、实际未被安装的问题。0.6.2 把 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 及其运行时需要的 `@deepseek-ai/cordis`、`@deepseek-ai/dsh-error` 放入正式 `dependencies`，由插件管理器正常解析安装，不再依赖 profile 中遗留的插件级 `node_modules`；同步更新锁文件与包测试，并在离线 tarball 校验中实际从安装目录 import 依赖闭包。
 
-## 0.6.1 的改动（自动走桥 + 精确同步）
-
-- **Magpie 请求自动走 IR 桥**：启用后，本插件在发起请求前把本机 `magpie` / `magpie-responses` / `magpie-anthropic` 的 `baseURL` 临时改到 IR 桥（`info.url`，有 `/v1` 的保持 `/v1`），不再要求用户手工把 provider 改成 `34679`。请求仍由 IR 桥原样转发到原来的 `3425` Magpie，provider/model/API 类型与鉴权头不变；插件停用时完全不改请求地址。此前 provider 指向 3425 时 IR 看不到请求、拿不到 request-id，自动继续自然不会触发。
+## 0.6.1 的改动（历史；自动改写地址已于 0.7.0 移除）
 - **配置同步有明确 ACK**：IR `/v1/config` 返回配置版本，DIC 下一次心跳带 `configAck`；IR 健康状态回显 `configRevision` / `configSynced`。IR 刷新数据或改上游异常关键词后版本变化，DIC 会重新读取并确认，未确认前持续轮询。
 - **上游异常记录实时进 IR 设置页**：IR 桥收到回执就写入 `activity.upstream` 日志和 `page/live-observations.js`，设置页每 5 秒合并显示，不必等插件刷新数据。
 
@@ -65,7 +73,7 @@
 
 ## 安装 GitHub Release 资产
 
-需要 DSH **0.3.1-rc.5** 与 Node **24.9.0 或以上**，以及支持本协议的本机 Magpie IR 对端。更高 DSH 版本尚未实机验收。
+需要 DSH **^0.4.0-rc.1**、Node **24.9.0 或以上**和支持本协议的本机 Magpie IR 对端。
 
 DSH 支持两种安装地址：
 
@@ -111,7 +119,7 @@ https://yuexian7.github.io/dsh-ir-connect/dsh-ir-connect-0.4.0.tgz
 - 未指定文件时直接读取当前用户的 `~/.config/magpie/ir-bridge.json`（由已安装 IR 发布），无需开发工作区或安装目录。无效内容/权限错误保持断连。
 - info：`{v:1,url:"http://127.0.0.1:34679",token:"64位小写hex",pid,version}`。URL 必须是纯 loopback origin，不能把 `/v1` 写进 info.url。
 
-**0.6.1 起不需要手工改 provider。** 启用本插件后，发给本机 `magpie*` provider 的推理请求会在内存中自动改走 IR 桥，再原样转发到原来的 Magpie 地址（通常是 `http://127.0.0.1:3425/v1`）。provider/model/API 类型与 API Key 均保持原配置；插件停用或不是 `magpie*` 的 provider 不会改地址，也不会附加私有头。若你已手工把 provider 指向 `info.url + /v1`，同样可以工作。
+在 DSH 模型设置中，将本机 Magpie 的 `baseURL` 从直连地址改为 `info.url + /v1`，原地址不带 `/v1` 时只用 `info.url`。不要改 provider、model 或 API 类型。连通测试只证明桥在线，不代表模型请求已经过桥。
 
 IR「上游错误消息检测」「上游终止正文检测」是两个独立开关，分别使用自己的匹配项；本插件只读同步，不另建一套。只开启其中一个即可使用对应检测；两者均关闭时不续。
 
