@@ -86,6 +86,7 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 
 - `POST /v1/heartbeat` / `POST /v1/test`：`{ peer: "dsh-ir-connect", version: "0.6.1", echo?: <上次 challenge>, configAck?: <配置版本> }`，≤5 秒一次（15 秒内有效）；返回 `{ ok, protocol: 1, at, challenge? }`。`configAck` 只在读取过 `/v1/config` 后发送。
 - `GET /v1/health`：`{ ok, name: "magpie-ir-bridge", protocol: 1, version, connected, peer, lastSeen, upstreamURL, configRevision, configAck, configSynced, actualModels?: [{ sessionId, requestId, provider, providerName, model, at }] }`。`actualModels` 是 IR 从真实回执按会话记录的最近叶模型，供 DIC 显示「当前回复模型」，不是请求模型或路由组名。
+ - `GET /v1/provider-name?provider=<id>`：`{ ok, provider, name }`，用 Magpie 自己的 `plugin-providers.json` / `providers.json` 给出供应商显示名；旧 IR 没有此路由时 DIC 退回读取本机 Magpie 配置。DIC 自身的「当前回复模型」在 DSH 直连 Magpie 时读取响应头 `X-Magpie-Provider` / `X-Magpie-Model`（只读响应头，不消费响应体），不依赖桥接在线。
 - `GET /v1/config`：`{ ok, config: { protocol: 1, upstreamMessage: { enabled, statuses, keywords }, upstreamContent: { enabled, limit, keywords }, terminalKeywords: [] }, revision: <24位hex> }`。IR 刷新数据或修改关键词后 `revision` 变化，客户端应重新读取并在下一次心跳 `configAck` 该值。
 - 灯：DSH→IR 看最近 15 秒握手；IR→DSH 看最多 120 秒前的真实 `proofAt`（旧 health 可用 `verifiedAt` 或新鲜的显式 `roundtrip: true`）。`connected` 本身不是回显凭据；**灯绿不代表本次模型已置后**，只有第 4、5 节的回执与 ACK 才构成授权。
 - DSH 显式测试：保留测试前的健康快照，回显 `/v1/test` 响应的全新 challenge，随后再读 health，仅其 `verifiedChallenges` 或 `acknowledgedChallenge` 包含该 challenge 才算本次成功。不会把旧 proofAt 当成本次成功。

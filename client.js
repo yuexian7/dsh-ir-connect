@@ -146,8 +146,8 @@ window.__ModuleLoader__.load({
           value?.fingerprint?.lastError ? h('p', { role:'status' }, '最近错误：' + value.fingerprint.lastError) : null),
         h('section', { style:sectionStyle }, h('h3',null,'会话状态（不显示正文）'), ...(value?.sessions ?? []).map(s=>h('div',{key:s.sessionId,style:{padding:'7px 0'}},h('code',null,s.sessionId), ' · ' + s.status + ' · 连续 ' + s.consecutive + ' · ' + (codes[s.lastDecision?.code] || s.lastDecision?.code || '等待')))))
     }
-    // 会话底部、上下文占用旁的“当前回复模型”：只显示 IR 回执确认过的实际叶模型，
-    // 不是请求时的模型别名，也不是 Magpie 的路由组名（含子路由组）。
+    // 会话底部、上下文占用旁的“当前回复模型”：只显示实际路由到的叶模型
+    // （DIC 从 Magpie 响应头观察，IR 回执补强），不是请求别名或路由组名。
     function ReplyModel({ sessionId }) {
       const [model, setModel] = useState(null)
       useEffect(() => {

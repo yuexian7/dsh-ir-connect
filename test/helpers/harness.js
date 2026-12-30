@@ -47,6 +47,7 @@ export function harness(overrides = {}) {
     settings: { enabled: true, irWorkspace: 'IR', ...(overrides.settings ?? {}) },
     discover: async () => ({ url: 'http://127.0.0.1:34679', token: 'a'.repeat(64), providerBaseURL: 'http://127.0.0.1:34679/v1' }),
     clientFactory: () => client,
+    ...(overrides.magpieNames ? { magpieNames: overrides.magpieNames } : {}),
   })
   engine.wire()
   return { ctx, engine, sdk, agent, emit, sent, client, marked, handlers }
