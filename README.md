@@ -1,12 +1,19 @@
-# IR连接（DIC） · 0.7.1
+# IR连接（DIC） · 0.7.3
 
-原生 DSH 插件，包名 `dsh-ir-connect`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」。
+原生 DSH 插件，包名 `dsh-ir-connect`。只在本机 IR 确认**本次请求的实际具体模型已置后**后，向原空闲会话发送一条「继续」；同时承接 IR 发起的指纹测试，并在会话底部显示本次实际路由到的供应商与叶模型。
 
 - 默认关闭；不修改 DSH 模型配置，不安装 IR 或其他插件。
 - 人为停止、权限/认证、工具回合、普通正常消息不续。
 - 每会话连续最多 3 次，间隔至少 5 秒，每分钟最多 6 次；同一回合最多一次。
 - 请求/回执/ACK 必须精确关联；连通灯绿不等于模型已置后。
 - 不发送会话上下文，恢复消息正文固定为「继续」。
+
+## 0.7.3 / 0.7.2 · 当前回复模型
+
+- 会话底部输入卡片下方的状态条显示「当前回复模型：供应商/模型」，只显示本次实际路由到的供应商与叶模型，不显示请求别名或 `group/` 路由组名（含子路由组）。
+- 0.7.3 起直连 Magpie 也会被动读取响应头 `X-Magpie-Provider` / `X-Magpie-Model`，不要求把 baseURL 改成 IR 桥；IR 回执作为第二来源保留。旧的 IR 快照不会覆盖刚观察到的回复，桥接断开也不会清掉已观察到的实际模型。
+- 供应商显示名优先向 IR 询问（新增 `GET /v1/provider-name`，IR 0.22.13），桥接不可用时读取 Magpie 自己的 `plugin-providers.json` / `providers.json`，都没有才退回供应商 ID；不写死映射。
+- 仍兼容 DSH `^0.4.0-rc.1` 与旧 IR；无迁移步骤，不改 DSH 配置。
 
 ## 0.7.1 · 修复安装失败（零运行时依赖）
 
@@ -88,21 +95,21 @@
 
 **推荐直接用 Release 资产 URL**（不执行 Git 探测，只下载一个 tarball）：
 
-`https://github.com/yuexian7/dsh-ir-connect/releases/download/v0.7.1/dsh-ir-connect-0.7.1.tgz`
+`https://github.com/yuexian7/dsh-ir-connect/releases/download/v0.7.3/dsh-ir-connect-0.7.3.tgz`
 
 从 0.7.1 起，安装包**没有任何运行时依赖**：不会要求 pnpm 安装 `@deepseek-ai/*`，不会重建 profile 依赖树，也不会重新链接其他插件（包括被 DSH 加载的 `dsh-rewind-plugin`）。安装或升级只处理 DIC 自己。
 
 也可以填 GitHub 仓库地址 `github:yuexian7/dsh-ir-connect` 或 `https://github.com/yuexian7/dsh-ir-connect`；DSH 会先执行 `git ls-remote`，网络差时可能超时，因此优先使用上面的资产 URL。
 
-1. 从 GitHub Release 的 **Assets** 下载 `dsh-ir-connect-0.7.1.tgz`，不是自动生成的 Source code 压缩包。
+1. 从 GitHub Release 的 **Assets** 下载 `dsh-ir-connect-0.7.3.tgz`，不是自动生成的 Source code 压缩包。
 2. 可下载同名 `.tgz.sha256` 核对 SHA-256。Windows PowerShell 示例：
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 "C:\Downloads\dsh-ir-connect-0.7.1.tgz"
+   Get-FileHash -Algorithm SHA256 "C:\Downloads\dsh-ir-connect-0.7.3.tgz"
    ```
 
 3. 在 DSH「插件」安装入口填入下载文件的**绝对路径**；也可填发布资产的完整 HTTPS 下载 URL（以 `.tgz` 结尾）。该安装是用户手动操作，插件不会自行安装。
-4. bundle 加载后，打开 DSH「设置 → IR连接」（也可从「插件」详情页配置区进入）；确认发现配置，先测试双向连通，再明确勾选启用。更新后刷新现有页面；若 Host 仍报告旧版本，重载插件或重启 DSH 后再确认状态版本为 0.7.1。
+4. bundle 加载后，打开 DSH「设置 → IR连接」（也可从「插件」详情页配置区进入）；确认发现配置，先测试双向连通，再明确勾选启用。更新后刷新现有页面；若 Host 仍报告旧版本，重载插件或重启 DSH 后再确认状态版本为 0.7.3。
 
 如果安装日志仍出现 `ERR_PNPM_EPERM ... dsh-rewind-plugin_tmp_*`，说明本机 profile 里旧的 rewind 包已被前几次失败改坏且仍被进程占用；这不是 DIC 0.7.1 的依赖树问题。退出 DSH 后重新安装 rewind 或重启一次，再安装 DIC 资产即可。
 
@@ -142,7 +149,7 @@ IR 为该次恢复建立**一次性内存顺序**，将本次实际坏模型置�
 node scripts/build.mjs
 node --test "test/**/*.test.js"
 node scripts/verify-package.mjs
-node scripts/verify-package.mjs --release --release-dir=dist/0.7.1-desktop
+node scripts/verify-package.mjs --release --release-dir=dist/0.7.3-desktop
 ```
 
 最后一条在离线 tarball 安装、导入、Host 路由及真实 SDK 能力检查通过后，将已验证资产与 SHA-256 留在 `dist/`，拒绝覆盖旧版本资产。Host 路由检查使用真实 Cordis 宿主挂载，会校验 `apply()` 的返回值是否为合法 effect，而不是只调用函数的假 ctx。测试不使用真实会话，安装检查仅在独立临时目录；发布/提交/推送由 lead 统一负责。

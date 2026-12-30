@@ -46,6 +46,22 @@
     "dsh": "^0.4.0-rc.1"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuexian7/dsh-ir-connect.git"
+  },
+  "homepage": "https://github.com/yuexian7/dsh-ir-connect",
+  "bugs": {
+    "url": "https://github.com/yuexian7/dsh-ir-connect/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "ir-connect",
+    "magpie",
+    "fingerprint-test",
+    "auto-continue"
+  ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "release:prepare": "node scripts/build.mjs && node --test \"test/**/*.test.js\" && node scripts/verify-package.mjs --release",
