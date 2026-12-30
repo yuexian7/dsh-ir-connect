@@ -13,8 +13,8 @@ export function localCarrier(routes = new Map()) {
   } }
   const webServer = { getOrigin:() => origin, register(route) { routes.set(route.path,route.handler); return () => routes.delete(route.path) } }
   async function http(path, {method='GET', headers={}, body, remoteAddress='127.0.0.1'} = {}) {
-    const route = routes.get(path); if (!route) return new Response(null,{status:404})
-    const req = { method, socket:{remoteAddress}, headers:{host,...headers}, async *[Symbol.asyncIterator]() { if (body !== undefined) yield Buffer.from(body) } }
+    const route = routes.get(new URL(path,'http://127.0.0.1').pathname); if (!route) return new Response(null,{status:404})
+    const req = { method, url:path, socket:{remoteAddress}, headers:{host,...headers}, async *[Symbol.asyncIterator]() { if (body !== undefined) yield Buffer.from(body) } }
     let status = 0, outgoing, text
     await route(req,{writeHead(code, h) { status = code; outgoing = h }, end(value) { text = value }})
     return new Response(text,{status,headers:outgoing})
@@ -27,7 +27,7 @@ export function localCarrier(routes = new Map()) {
     if (source.protocol !== 'dsh-app:' || source.hostname !== 'app' || (origin !== null && origin !== 'dsh-app://app')) return Promise.resolve(new Response(null,{status:403}))
     for (const name of ['host','cookie','origin','sec-fetch-site']) h.delete(name)
     h.set('cookie','synthetic=owner')
-    return http(source.pathname,{...init,headers:Object.fromEntries(h)})
+    return http(source.pathname + source.search,{...init,headers:Object.fromEntries(h)})
   }
   return { routes, origin, webServer, connection, http, desktopFetch }
 }

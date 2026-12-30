@@ -63,12 +63,15 @@ test('the client contributes the native bundle page and a DSH settings section',
   const definition = await loadClient()
   assert.equal(definition.id, 'dsh-ir-connect')
   const calls = []
-  const plugin = definition.factory((name) => { assert.equal(name, 'react'); return { createElement: (type, props, ...children) => ({type,props,children}), useState() {}, useEffect() {}, useRef() {} } })
+  const plugin = definition.factory((name) => { assert.equal(name, 'react'); return { createElement: (type, props, ...children) => ({type,props,children}), useState: () => [null, () => {}], useEffect() {}, useRef: () => ({ current: null }) } })
   assert.deepEqual(Array.from(plugin.inject), ['slots'])
   const ctx = { slots: { inject: (slot, fn) => fn(), register: (spec, component) => { calls.push({ spec, component }); return () => {} } } }
   plugin.apply(ctx)
   // One panel, two entry points: the Plugins page and the Settings panel.
-  assert.deepEqual(calls.map((x) => x.spec.name).sort(), ['plugins.bundle.config', 'settings.section', 'settings.section.icon'])
+  assert.deepEqual(calls.map((x) => x.spec.name).sort(), ['conversation.composer.dock', 'plugins.bundle.config', 'settings.section', 'settings.section.icon'])
+  const replyModel = calls.find((x) => x.spec.name === 'conversation.composer.dock')
+  assert.equal(replyModel.spec.id, 'dsh-ir-connect-reply-model')
+  assert.equal(typeof replyModel.component, 'function')
   const settings = calls.find((x) => x.spec.name === 'settings.section')
   assert.equal(settings.spec.id, 'dsh-ir-connect')
   assert.equal(typeof settings.spec.order, 'number')
@@ -171,4 +174,17 @@ test('real settings module can save and test using the Desktop carrier; late pol
   ir.advance(20001); await engine.connect(); await poll(); assert.match(texts(view()).join('|'),/最近双向测试 · IR 发起 · .* · 未通过（已过期）/)
   ir.advance(1); ir.drop(false); ir.startIr(); await engine.connect(); await poll(); assert.match(texts(view()).join('|'),/最近双向测试 · IR 发起 · .* · 通过/)
   assert.doesNotMatch(texts(view()).join('|'),/DO NOT EXPOSE|fixture-owner|synthetic=owner/)
+})
+
+test('the composer dock shows the actual reply model beside context usage', async () => {
+  const urls = []
+  const def = await loadClient({ fetch: async (url) => { urls.push(url); return { ok: true, json: async () => ({ ok: true, model: { sessionId: 's1', provider: 'google', providerName: 'Google Gemini', model: 'models/gemini-4-helium', at: 1 } }) } }, setInterval: () => 1, clearInterval: () => {}, AbortController })
+  const b = bench(), slot = new Map()
+  def.factory(() => b.React).apply({ slots: { inject: (_name, cb) => cb(), register: (spec, component) => slot.set(spec.name, component) } })
+  const ReplyModel = slot.get('conversation.composer.dock')
+  const View = () => ReplyModel({ sessionId: 's1' })
+  b.render(View); b.run(); await settle()
+  const tree = b.render(View)
+  assert.equal(texts(tree).join(''), '当前回复模型：Google Gemini/models/gemini-4-helium')
+  assert.equal(urls[0], '/_dsh/ir-connect/model?sessionId=s1')
 })

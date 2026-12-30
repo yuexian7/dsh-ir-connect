@@ -146,6 +146,32 @@ window.__ModuleLoader__.load({
           value?.fingerprint?.lastError ? h('p', { role:'status' }, '最近错误：' + value.fingerprint.lastError) : null),
         h('section', { style:sectionStyle }, h('h3',null,'会话状态（不显示正文）'), ...(value?.sessions ?? []).map(s=>h('div',{key:s.sessionId,style:{padding:'7px 0'}},h('code',null,s.sessionId), ' · ' + s.status + ' · 连续 ' + s.consecutive + ' · ' + (codes[s.lastDecision?.code] || s.lastDecision?.code || '等待')))))
     }
+    // 会话底部、上下文占用旁的“当前回复模型”：只显示 IR 回执确认过的实际叶模型，
+    // 不是请求时的模型别名，也不是 Magpie 的路由组名（含子路由组）。
+    function ReplyModel({ sessionId }) {
+      const [model, setModel] = useState(null)
+      useEffect(() => {
+        if (!sessionId) return
+        const abort = new AbortController(); let alive = true
+        const load = async () => {
+          try {
+            const response = await fetch(API + '/model?sessionId=' + encodeURIComponent(sessionId), { credentials:'same-origin', signal:abort.signal })
+            if (!response.ok) return
+            const value = await response.json()
+            if (alive && value?.ok === true) setModel(value.model || null)
+          } catch {}
+        }
+        load(); const timer = setInterval(load, 2000)
+        return () => { alive = false; abort.abort(); clearInterval(timer) }
+      }, [sessionId])
+      const provider = model?.providerName || model?.provider || ''
+      const name = model?.model || ''
+      if (!provider || !name) return null
+      const label = provider + '/' + name
+      return h('span', { 'data-role':'current-reply-model', title:'当前回复模型：' + label,
+        style:{ color:'var(--dsw-alias-label-tertiary, inherit)',fontSize:'calc(var(--dsh-content-font-size-secondary, 13px) - 1px)',lineHeight:'calc(20px + var(--dsh-content-font-delta-secondary, 0px))',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',maxWidth:'45%' } },
+        '当前回复模型：' + label)
+    }
     // 设置页导航需要一个和 settings.section 同 id 的图标；宿主没这个座位时注入不会回调。
     function Icon(props) {
       const size = props?.size ?? 16
@@ -160,6 +186,8 @@ window.__ModuleLoader__.load({
       // 设置 → 侧栏「IR连接」仍能改配置、点测试。
       ctx.slots.inject('settings.section', () => ctx.slots.register({ name:'settings.section',id:'dsh-ir-connect',order:46,label:() => 'IR连接' }, () => h(Panel)))
       ctx.slots.inject('settings.section.icon', () => ctx.slots.register({ name:'settings.section.icon',id:'dsh-ir-connect' }, Icon))
+      // 会话开始后，输入卡片下方的状态条（上下文占用旁边）显示实际回复模型。
+      ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({ name:'conversation.composer.dock',id:'dsh-ir-connect-reply-model',order:40 }, ReplyModel))
     }
     return { name:'dsh-ir-connect',inject:['slots'],apply }
   }

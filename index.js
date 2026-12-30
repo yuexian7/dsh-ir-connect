@@ -60,6 +60,13 @@ export async function apply(ctx, config = {}) {
     if (req.method !== 'GET') return send(res, 405, { ok: false })
     return send(res, 200, { ok: true, ...engine.status() })
   })
+  register('/model', (req, res) => {
+    const denied = rejection(req, false)
+    if (denied) return send(res, denied, { ok: false, error: 'not-admitted' })
+    if (req.method !== 'GET') return send(res, 405, { ok: false })
+    const sessionId = String(new URL(req.url, 'http://127.0.0.1').searchParams.get('sessionId') || '').slice(0, 128)
+    return send(res, 200, { ok: true, model: engine.actualModel(sessionId) })
+  })
   let mutating = false
   register('/action', async (req, res) => {
     if (req.method !== 'POST') return send(res, 405, { ok: false })

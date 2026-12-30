@@ -16,7 +16,7 @@ async function mount(t) {
 
 test('Desktop-equivalent forwarder reaches status, settings and test on the current Host SDK shape', async t => {
   const h = await mount(t)
-  assert.deepEqual([...h.routes.keys()].sort(),[BASE+'/action', BASE+'/status'])
+  assert.deepEqual([...h.routes.keys()].sort(),[BASE+'/action', BASE+'/model', BASE+'/status'])
   assert.equal((await h.http('/ir-connect/status')).status,404)
   const status = await h.desktopFetch('.'+BASE+'/status'); assert.equal(status.status,200)
   assert.equal((await status.json()).enabled,false)
@@ -65,3 +65,20 @@ test('concurrent settings and test actions cannot replace the in-flight action r
 test("declares authentication dependency required by real Cordis admission", async()=>{
  const {inject}=await import("../index.js");assert.ok(inject.includes("connection:authentication"));
 });
+
+test('the model route exposes only the actual routed model confirmed by IR health', async t => {
+  const h = await mount(t)
+  const route = BASE + '/model?sessionId=s1'
+  assert.equal((await h.http(BASE + '/model')).status, 401)
+  const before = await h.desktopFetch('.' + route); assert.equal(before.status, 200)
+  assert.equal((await before.json()).model, null)
+  h.engine.absorbActualModels([
+    { sessionId: 's1', provider: 'google', providerName: 'Google Gemini', model: 'models/gemini-4-helium', at: 1 },
+    { sessionId: '', provider: 'x', model: 'y', at: 1 },
+    { sessionId: 's2', provider: '', model: 'y', at: 1 },
+  ])
+  const after = await (await h.desktopFetch('.' + route)).json()
+  assert.deepEqual(after.model, { sessionId: 's1', provider: 'google', providerName: 'Google Gemini', model: 'models/gemini-4-helium', at: 1 })
+  assert.equal((await (await h.desktopFetch('.' + BASE + '/model?sessionId=s2')).json()).model, null)
+  assert.equal((await (await h.desktopFetch('.' + BASE + '/model')).json()).model, null)
+})

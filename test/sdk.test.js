@@ -27,6 +27,6 @@ test('the host plugin mounts with the real SDK module and sends nothing while di
   assert.equal(engine.sdk, sdk)
   assert.equal(engine.settings.enabled, false)
   assert.equal(engine.sent, undefined)
-  assert.equal(routes.size, 2)
+  assert.equal(routes.size, 3)
   await engine.dispose()
 })
