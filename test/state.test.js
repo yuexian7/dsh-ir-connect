@@ -51,6 +51,23 @@ test('an authentication failure is treated as a human decision', () => {
   assert.equal(evaluateContinue(failed({ message: 'bad key', code: 'AUTH', status: 401 }), facts()).code, 'permission-blocked')
 })
 
+test('an upstream 403 normalized to AUTH is attributable to the upstream status', () => {
+  const error = { message: '403: {"error":{"message":"LobsterAI: 账号已停止提供服务 (HTTP 403, 40302)"}}', code: 'AUTH', status: 403 }
+  const decision = evaluateContinue(failed(error), facts({ ir: { healthy: true, upstreamMessage: { enabled: true, statuses: [403] }, upstreamContent: { enabled: false } } }))
+  assert.equal(decision.action, 'continue')
+  assert.equal(decision.source, 'message')
+})
+
+test('AUTH without an explicit HTTP response marker remains a permission refusal', () => {
+  const error = { message: '403: denied by local policy', code: 'AUTH', status: 403 }
+  assert.equal(evaluateContinue(failed(error), facts({ ir: { healthy: true, upstreamMessage: { enabled: true, statuses: [403] }, upstreamContent: { enabled: false } } })).code, 'permission-blocked')
+})
+
+test('upstream AUTH is still not retried when IR message guard does not include the status', () => {
+  const error = { message: '403: upstream failed (HTTP 403)', code: 'AUTH', status: 403 }
+  assert.equal(evaluateContinue(failed(error), facts({ ir: { healthy: true, upstreamMessage: { enabled: true, statuses: [502] }, upstreamContent: { enabled: false } } })).code, 'no-match')
+})
+
 test('a turn that ran tools is never continued', () => {
   const state = failed()
   observeEvent(state, { type: 'tool/call', data: { turn: 1, step: 1, callId: 'c', name: 'bash', arguments: '{}' } }, NOW)

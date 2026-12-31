@@ -115,6 +115,29 @@ test('the acknowledged continuation carries the resume header for exactly one in
   assert.equal(second.headers.get('x-ir-bridge-resume-id'), null)
 })
 
+test('a normalized upstream 403 continues its root and subagent sessions only with IR proof', async t => {
+  const h = harness({
+    config: { ok: true, config: { protocol: 1,
+      upstreamMessage: { enabled: true, statuses: [403], keywords: [] },
+      upstreamContent: { enabled: false, limit: 100, keywords: [] } } },
+    receipt: (id) => receiptEnvelope(id, h.receiptSession, { status: 403, reason: 'status:403' }),
+    defer: (receipt) => ackEnvelope(receipt.requestId, receipt.sessionId, receipt),
+  }); t.after(() => h.engine.dispose())
+  await h.engine.connect()
+  const failure = { message: '403: {"error":{"message":"LobsterAI: 账号已停止提供服务 (HTTP 403, 40302)"}}', code: 'AUTH', status: 403 }
+  for (const sessionId of ['root-1', 'subagent-1']) {
+    h.receiptSession = sessionId
+    const a = beginTurn(h, { sessionId })
+    const { requestId } = await dispatch(h, { sessionId })
+    assert.ok(requestId)
+    await failTurn(h, { a, sessionId, failure })
+    await settle(h)
+    assert.equal(h.engine.sessions.get(sessionId).state.lastDecision.code, 'ir-confirmed')
+  }
+  assert.deepEqual(h.sent.map((item) => item.id), ['root-1', 'subagent-1'])
+  for (const item of h.sent) assert.deepEqual(item.message.content, [{ type: 'text', text: '继续' }])
+})
+
 test('a human stop, a tool turn and a permission block never reach the bridge', async () => {
   for (const scenario of ['human', 'tool', 'permission']) {
     const h = harness({ receipt: (id) => receiptEnvelope(id, 's-1', {}) })
